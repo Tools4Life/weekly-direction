@@ -9,7 +9,9 @@ Earlier: 0.2 (13) uploaded Nov 11 (through b174028: mic back on the Prayer tab, 
   navigation in the island, this app is pushed to the small detached circle and shows only an empty orange ring, which
   "doesn't work as it should". That circle is the `minimal:` view in `WeeklyDirectionWidgets/TimerLiveActivity.swift`.
   It was a real running timer (Morning Devotion, Eddie confirmed), so nothing was stale: the ring is the countdown with no
-  icon or time. Not yet known: what he expects to see there. Ask before building.
+  icon or time. His preference (Nov 12, dictated, partly garbled): the time left is more helpful than the ring; "a timer in ... like a
+  pill", in the app's orange. My reading: minutes left as an orange number, in a pill shape if it fits. iOS fixes that spot
+  to a small circle, so a wide pill may not be possible: mock it up and show him before building.
 
 ## Caffeine wean is information, not a habit (Nov 11, in 0.2 (13))
 - Eddie: "that's not really a habit... not something that should get checked off". The AM / PM dose rows are gone from This
