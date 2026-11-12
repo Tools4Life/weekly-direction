@@ -4,7 +4,7 @@
 
 Earlier: 0.2 (13) uploaded Nov 11 (through b174028: mic back on the Prayer tab, prayers by week with AI summaries, caffeine as information with its own page); `summarize` (prayer mode) and `tidy` deployed.
 
-## Dynamic Island small circle (Nov 12, after 0.2 (14); not uploaded yet)
+## Dynamic Island small circle (Nov 12, in 0.2 (15), uploaded Nov 12, commit ef0fbd5)
 - When another app holds the island (Eddie's case: Maps navigation), this app gets only the small detached circle. It showed
   a bare orange ring; it now shows the time left on an orange pill (`minimal:` in `WeeklyDirectionWidgets/TimerLiveActivity.swift`).
   Eddie picked it from three options shot on the simulator (`docs/screenshots/latest/island-options.png`; the "other app"
