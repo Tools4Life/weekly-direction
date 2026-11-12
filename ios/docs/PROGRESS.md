@@ -1,6 +1,8 @@
 # Weekly Direction iOS — progress log
 
-**Current: 0.2 (13) uploaded to TestFlight Nov 11 (through commit b174028: mic back on the Prayer tab, prayers by week with AI summaries, caffeine as information with its own page). `summarize` (prayer mode) and `tidy` are deployed. Open: nothing on the phone is verified yet; the prayer log's save to `data/prayerLog` is unverified against the Firestore rules (Eddie to pray one sentence and report).** Pushed to GitHub through 3208d81; later commits are local (`git push` works from Eddie's terminal).
+**Current: a check can be taken back until the habit is due (start-by time, or midnight with no time; never a finished timer), `Rules.canUncheck`, Nov 12. Built after Eddie found his 10 pm bedtime checked in the morning with no way back. Going out as 0.2 (14). Open: nothing on the phone is verified yet; a check tapped after midnight still lands on the new day (undecided); the prayer log's save to `data/prayerLog` is unverified against the Firestore rules.** GitHub has everything through 1a48e53.
+
+Earlier: 0.2 (13) uploaded Nov 11 (through b174028: mic back on the Prayer tab, prayers by week with AI summaries, caffeine as information with its own page); `summarize` (prayer mode) and `tidy` deployed.
 
 ## Caffeine wean is information, not a habit (Nov 11, in 0.2 (13))
 - Eddie: "that's not really a habit... not something that should get checked off". The AM / PM dose rows are gone from This

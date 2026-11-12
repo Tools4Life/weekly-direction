@@ -253,13 +253,13 @@ struct ThisWeekView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if nudge == id { nudge = nil } }
     }
 
-    /// the check tap (web: toggleItem). Past days are locked; failed and missed are final, and so is done for a timed habit.
+    /// the check tap (web: toggleItem). Past days are locked; failed and missed are final, and so is done once the habit is due.
     private func tapCheck(_ w: Week, _ x: Ctx, _ c: Commitment) {
         guard let k = x.selKey, k == Rules.ymd(Now.date) else { bump(c.id); return }
         let st = Rules.state(w, k, c)
-        // A plain habit (no start-by time, no timer) can be unchecked the same day: a slip of the thumb (Eddie, Nov 10
-        // 2026). Anything timed stays final, and so do failed and missed.
-        if st == .done, c.by == nil, c.min == nil { Haptic.tick(); store.setItem(w, k, c.id, false); return }
+        // A check can be taken back until the habit is due (Rules.canUncheck). After that it is final, and so are a
+        // finished timer, failed and missed.
+        if Rules.canUncheck(w, k, c) { Haptic.tick(); store.setItem(w, k, c.id, false); return }
         if st == .done || st == .fail || st == .miss { bump(c.id); return }
         if c.min != nil {
             Haptic.tick()

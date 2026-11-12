@@ -82,6 +82,14 @@ enum Rules {
         return now > dl.addingTimeInterval(graceSeconds) ? .miss : .grace
     }
 
+    /// A check can be taken back only on its own day and only until the habit is due: a habit with a start-by time until that
+    /// time, one with no time until midnight (Eddie, Nov 12 2026). After it's due the record is strict. A finished timer stays.
+    static func canUncheck(_ w: Week, _ k: String, _ c: Commitment, now: Date = Now.date) -> Bool {
+        guard k == ymd(now), state(w, k, c, now: now) == .done, c.min == nil else { return false }
+        guard let dl = deadline(k, c, w) else { return true }
+        return now <= dl
+    }
+
     static func weekEnd(_ start: Date, _ s: Settings) -> Date {
         var d = start.addingTimeInterval(3600)
         d = cal.date(bySettingHour: s.closeHour, minute: 0, second: 0, of: d)!

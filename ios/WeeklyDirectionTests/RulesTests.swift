@@ -115,6 +115,23 @@ final class RulesTests: XCTestCase {
         XCTAssertNil(w.marks["2026-11-11"])
     }
 
+    /// a check can be taken back until the habit is due, never after, and never a finished timer
+    func testUncheckOnlyUntilDue() {
+        let k = "2026-11-11"
+        store.setItem(w, k, "ph", true)                       // start-by 6:00 pm, checked at 10:00 am
+        XCTAssertTrue(Rules.canUncheck(w, k, habit("ph")))
+        XCTAssertTrue(Rules.canUncheck(w, k, habit("ph"), now: Rules.localDate(k, "18:00")!))
+        XCTAssertFalse(Rules.canUncheck(w, k, habit("ph"), now: Rules.localDate(k, "18:01")!))
+        XCTAssertFalse(Rules.canUncheck(w, k, habit("ph"), now: Rules.localDate("2026-11-12", "00:01")!))
+        XCTAssertFalse(Rules.canUncheck(w, k, habit("md")))   // timer habit, done
+        XCTAssertFalse(Rules.canUncheck(w, k, habit("ge")))   // not checked
+        store.setItem(w, k, "ge", true)
+        XCTAssertTrue(Rules.canUncheck(w, k, habit("ge"), now: Rules.localDate(k, "23:59")!))
+        store.setItem(w, k, "ph", false)
+        XCTAssertEqual(Rules.state(w, k, habit("ph")), .open)
+        XCTAssertEqual(w.done[k]?["ph@late"] as? Bool, false)
+    }
+
     func testGrowthRowsAndTrend() {
         XCTAssertNil(Growth.trend([1, 1, 1]))
         XCTAssertEqual(Growth.trend([-1, -1, 0, 1, 1, 1]), 1)

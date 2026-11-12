@@ -83,7 +83,9 @@ kept day; `Logic.dayItems` is the habits only, `Logic.cafLine` is the line on Th
 - `Rules.swift` must match `index.html` exactly: `onDay`, `baseBy`, `byOf`, `deadline`, `hState`, `weekEnd`, `habitDays`.
   Grace: from 2026-11-08, starting within 2 h of the start-by counts on time; after that it's missed and final. No late, no reschedule.
 - Writes (phase 2+) must be field-level like the web app's `store.patchWeek` / `store.setDay`; never overwrite a whole week doc
-  except when creating a brand-new week. Past days lock at midnight; closed weeks are read-only; no undo for checks or failures.
+  except when creating a brand-new week. Past days lock at midnight; closed weeks are read-only; no undo for failures.
+  A check can be taken back on its own day until the habit is due (`Rules.canUncheck`: until the start-by time, or until midnight
+  with no time; never a finished timer). After it's due the record is strict (Eddie, Nov 12 2026).
   One exception (Eddie, Nov 10 2026, iOS only): in the open week a past day can be changed to failed from the habit sheet
   (same fields as a failure made on the day); never back to done.
 - Don't change past records unless the app itself got it wrong.
