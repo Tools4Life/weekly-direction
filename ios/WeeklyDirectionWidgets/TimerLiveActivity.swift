@@ -64,8 +64,12 @@ struct TimerLiveActivity: Widget {
                     .font(.custom("Barlow-SemiBold", size: 14)).monospacedDigit().foregroundStyle(p.ac)
                     .multilineTextAlignment(.trailing).frame(maxWidth: 46, alignment: .trailing)
             } minimal: {
-                ProgressView(timerInterval: ctx.state.startedAt...ctx.state.endsAt, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
-                    .progressViewStyle(.circular).tint(p.ac)
+                // the small circle iOS leaves this app when another app holds the island: the time left on an orange pill
+                // (Eddie, Nov 12 2026; a bare ring told him nothing)
+                Text(timerInterval: ctx.state.startedAt...ctx.state.endsAt, countsDown: true, showsHours: false)
+                    .font(.custom("BarlowCondensed-SemiBold", size: 13)).monospacedDigit().foregroundStyle(.black)
+                    .multilineTextAlignment(.center).frame(maxWidth: 30).padding(.horizontal, 2).frame(height: 20)
+                    .background(Capsule().fill(p.ac))
             }
             .widgetURL(Shared.weekURL)
             .keylineTint(p.ac)
