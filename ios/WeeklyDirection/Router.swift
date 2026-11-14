@@ -39,6 +39,8 @@ final class Router: ObservableObject {
     }
     /// `-OpenScreen sphere`: open one sphere's page (screenshots)
     var openSphere: String?
+    /// `-OpenScreen plan-habit`: open the plan with a habit's editor up (screenshots)
+    var chipOnOpen = false
     /// `-OpenScreen close-rate`: open the review on its rating step (screenshots)
     var rateOnOpen = false
     /// the review was opened from the mic: start listening as it opens
@@ -85,6 +87,7 @@ final class Router: ObservableObject {
             if store.isMock { store.setSettings(["cafOn": true, "cafFrom": Logic.midnight(Now.date.addingTimeInterval(-6 * 86400)).timeIntervalSince1970 * 1000]) }
             settingsPage = "caffeine"; cover = .settings
         case "plan": cover = .plan(replan: aw?.id)
+        case "plan-habit": chipOnOpen = true; cover = .plan(replan: aw?.id)
         case "reflect": tab = "reflect"
         case "reflect-offline": tab = "reflect"
         case "week-page": tab = "reflect"; if let aw { cover = .weekPage(aw.id) }

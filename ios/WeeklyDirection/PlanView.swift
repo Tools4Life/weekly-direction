@@ -271,6 +271,11 @@ struct PlanView: View {
         qs = Logic.normQs((d?["qs"] as? [Any])?.compactMap { $0 as? String } ?? rw?.qs ?? Logic.qsOf(latest, s), s)
         saved = d != nil && !fresh ? "DRAFT RESUMED" : ""
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { ready = true; opened = sig() }
+        if router.chipOnOpen, store.isMock {      // screenshots: a habit kept Sunday to Thursday, in its editor
+            router.chipOnOpen = false
+            let src: [String: Any] = ["id": "bt", "name": "10 PM Bedtime", "icon": "bed", "days": "01234", "by": "22:00"]
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { chipSheet = ChipEdit(mode: .tray, source: src) }
+        }
     }
     private func sig() -> String {
         let o: [String: Any] = ["f": focus, "v": verse, "r": verseRef, "t": thoughts, "h": tray, "q": qs, "s": start?.timeIntervalSince1970 ?? 0]
@@ -280,10 +285,10 @@ struct PlanView: View {
     /// tmg: only the timing fields that are set (weekend time only if different and not weekdays-only)
     static func timing(_ c: [String: Any]) -> [String: Any] {
         var o: [String: Any] = [:]
-        let days = c["days"] as? String, by = strOf(c["by"]), byWe = strOf(c["byWe"])
-        if days == "wd" || days == "we" { o["days"] = days }
+        let days = Days.norm(c["days"] as? String), by = strOf(c["by"]), byWe = strOf(c["byWe"])
+        if let days { o["days"] = days }
         if let by { o["by"] = by }
-        if let by, let byWe, byWe != by, days != "wd" { o["byWe"] = byWe }
+        if let by, let byWe, byWe != by, Days.hasWeekend(days) { o["byWe"] = byWe }
         if let m = intOf(c["min"]), m > 0 { o["min"] = m }
         if let a = strOf(c["about"]) { o["about"] = a }
         return o
@@ -391,7 +396,8 @@ struct ChipSheet: View {
     let onAdd: ([String: Any]) -> Void
     @State private var name = ""
     @State private var icon = "sun"
-    @State private var days = ""
+    /// the weekdays the habit is recorded on, 0 = Sunday ... 6 = Saturday
+    @State private var days = Days.all
     @State private var by: Date?
     @State private var byWe: Date?
     @State private var minutes = ""
@@ -414,18 +420,22 @@ struct ChipSheet: View {
                     .onChange(of: name) { _, _ in needName = false }
                     .padding(.top, 16)
                 Eyebrow(text: "Days", color: Theme.mu, size: 12).padding(.top, 22)
-                HStack(spacing: 8) {
-                    ForEach([("", "Every day"), ("wd", "Weekdays"), ("we", "Weekends")], id: \.0) { d in
-                        Button(d.1) { days = d.0 }
-                            .font(Theme.ui(15)).foregroundStyle(days == d.0 ? Color(hex: 0x0B0B0C) : Theme.tx)
-                            .frame(maxWidth: .infinity).frame(height: 40)
-                            .background(days == d.0 ? Color(hex: 0xF7F4EF) : Color.clear, in: RoundedRectangle(cornerRadius: Theme.r(12), style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: Theme.r(12), style: .continuous).stroke(Theme.line, lineWidth: 1))
+                // one button per day, Sunday first; the last day left can't be turned off
+                HStack(spacing: 6) {
+                    ForEach(0..<7, id: \.self) { d in
+                        let on = days.contains(d)
+                        Button { if !on { days.insert(d) } else if days.count > 1 { days.remove(d) } } label: {
+                            Text(String(Self.dayNames[d].prefix(1))).font(Theme.ui(15)).foregroundStyle(on ? Color(hex: 0x0B0B0C) : Theme.mu)
+                                .frame(maxWidth: .infinity).frame(height: 40)
+                                .background(on ? Color(hex: 0xF7F4EF) : Color.clear, in: RoundedRectangle(cornerRadius: Theme.r(12), style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: Theme.r(12), style: .continuous).stroke(Theme.line, lineWidth: 1))
+                        }
+                        .accessibilityLabel(Self.dayNames[d]).accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
                 .buttonStyle(.plain).padding(.top, 8)
                 timeRow("Start by", $by).padding(.top, 20)
-                if days != "wd" { timeRow("Weekends", $byWe).padding(.top, 10) }
+                if days.contains(0) || days.contains(6) { timeRow("Weekends", $byWe).padding(.top, 10) }
                 HStack {
                     Text("Minutes (timed habit)").caps(16).foregroundStyle(Theme.tx)
                     Spacer()
@@ -455,7 +465,7 @@ struct ChipSheet: View {
         .background(Theme.bg)
         .onAppear {
             let s = edit.source
-            name = s["name"] as? String ?? ""; icon = strOf(s["icon"]) ?? "sun"; days = s["days"] as? String ?? ""
+            name = s["name"] as? String ?? ""; icon = strOf(s["icon"]) ?? "sun"; days = Days.set(s["days"] as? String) ?? Days.all
             by = strOf(s["by"]).flatMap(Self.time); byWe = strOf(s["byWe"]).flatMap(Self.time)
             minutes = intOf(s["min"]).map(String.init) ?? ""; about = s["about"] as? String ?? ""
             if name.isEmpty { nameFocus = true }
@@ -466,6 +476,7 @@ struct ChipSheet: View {
         }
     }
 
+    private static let dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
     private static func time(_ hm: String) -> Date? { Rules.localDate("2026-01-01", hm) }
     private static func hm(_ d: Date) -> String {
         let c = Rules.cal.dateComponents([.hour, .minute], from: d)
@@ -511,10 +522,10 @@ struct ChipSheet: View {
     private func save(_ a: String) {
         let nm = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !nm.isEmpty else { needName = true; nameFocus = true; return }
-        let d: String? = days.isEmpty ? nil : days
+        let d = Days.code(days)
         let ab = about.trimmingCharacters(in: .whitespacesAndNewlines)
         let byS = by.map(Self.hm), weS = byWe.map(Self.hm)
-        let we: String? = byS != nil && d != "wd" && weS != nil && weS != byS ? weS : nil
+        let we: String? = byS != nil && Days.hasWeekend(d) && weS != nil && weS != byS ? weS : nil
         let mn = max(0, min(240, Int(minutes) ?? 0))
         // every field, null when unset (what the web writes when it saves a library habit)
         let full: [String: Any] = ["name": nm, "icon": icon, "by": byS ?? NSNull() as Any, "byWe": we ?? NSNull() as Any,

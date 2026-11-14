@@ -66,9 +66,9 @@ struct HabitSheet: View {
     }
 
     private func facts(_ c: Commitment) -> [(String, String)] {
-        var out = [("calendar", c.days == "wd" ? "Weekdays" : c.days == "we" ? "Weekends" : "Every day")]
+        var out = [("calendar", Days.label(c.days))]
         if let by = c.by {
-            let we = c.byWe.flatMap { $0 != by && c.days == nil ? ", weekends \(Fmt.clock($0))" : nil } ?? ""
+            let we = c.byWe.flatMap { $0 != by && Days.hasWeekend(c.days) ? ", weekends \(Fmt.clock($0))" : nil } ?? ""
             out.append(("clock", "Start by \(Fmt.clock(by))\(we)"))
         }
         if let m = c.min { out.append(("timer", "\(m) minute timer")) }

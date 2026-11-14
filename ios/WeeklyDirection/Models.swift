@@ -17,7 +17,7 @@ struct Commitment: Identifiable, Equatable {
     let by: String?
     /// "HH:mm" start-by on Saturday and Sunday, if different
     let byWe: String?
-    /// "wd" = weekdays only, "we" = weekends only, nil = every day
+    /// nil = every day, "wd" = weekdays, "we" = weekends, or the chosen weekdays as digits ("01234" = Sunday to Thursday); see `Days`
     let days: String?
     /// minutes for a timed habit
     let min: Int?
@@ -32,8 +32,7 @@ struct Commitment: Identifiable, Equatable {
         icon = strOf(d["icon"])
         by = strOf(d["by"])
         byWe = strOf(d["byWe"])
-        let dd = d["days"] as? String
-        days = dd == "wd" || dd == "we" ? dd : nil
+        days = Days.norm(d["days"] as? String)
         min = intOf(d["min"]).flatMap { $0 > 0 ? $0 : nil }
         about = strOf(d["about"])
         raw = d

@@ -51,7 +51,7 @@ enum Fmt {
 extension Commitment {
     /// tmLabel: "weekdays · 6:30 am · wknd 8:00 am · 15 min"
     func timeLabel(days showDays: Bool = true) -> String {
-        [showDays ? (days == "wd" ? "weekdays" : days == "we" ? "weekends" : "") : "",
+        [showDays && days != nil ? Days.label(days).lowercased() : "",
          by.map { Fmt.clock($0) + (byWe.map { " · wknd \(Fmt.clock($0))" } ?? "") } ?? "",
          min.map { "\($0) min" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }

@@ -45,9 +45,8 @@ enum Rules {
     static func weekday(_ d: Date) -> Int { cal.component(.weekday, from: d) - 1 }
 
     static func onDay(_ c: Commitment, _ day: Date) -> Bool {
-        guard let days = c.days else { return true }
-        let wd = weekday(day)
-        return (days == "wd") == (wd > 0 && wd < 6)
+        guard let set = Days.set(c.days) else { return true }
+        return set.contains(weekday(day))
     }
 
     static func baseBy(_ k: String, _ c: Commitment) -> String? {
@@ -117,5 +116,42 @@ enum Rules {
 
     static func items(_ w: Week, on day: Date) -> [Commitment] {
         w.commitments.filter { onDay($0, day) }
+    }
+}
+
+/// Which days of the week a habit is recorded on (the habit's `days` field). nil = every day, "wd" = Monday to Friday,
+/// "we" = Saturday and Sunday (both from the web app), anything else the chosen weekdays as digits, 0 = Sunday ... 6 = Saturday,
+/// in order: "01234" is Sunday to Thursday (Eddie, Nov 13 2026: no 10 pm bedtime on Friday and Saturday).
+enum Days {
+    static let all = Set(0...6)
+    private static let names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+
+    /// the weekdays a stored value means; nil = every day
+    static func set(_ s: String?) -> Set<Int>? {
+        guard let s, !s.isEmpty else { return nil }
+        if s == "wd" { return Set(1...5) }
+        if s == "we" { return [0, 6] }
+        let out = Set(s.compactMap { $0.wholeNumberValue }.filter { $0 < 7 })
+        return out.isEmpty || out.count == 7 ? nil : out
+    }
+    /// the value to store for a choice of weekdays (none or all seven = every day = nil)
+    static func code(_ set: Set<Int>) -> String? {
+        let v = set.intersection(all)
+        if v.isEmpty || v.count == 7 { return nil }
+        if v == Set(1...5) { return "wd" }
+        if v == [0, 6] { return "we" }
+        return v.sorted().map(String.init).joined()
+    }
+    static func norm(_ s: String?) -> String? { set(s).flatMap(code) }
+    static func hasWeekend(_ s: String?) -> Bool { set(s).map { $0.contains(0) || $0.contains(6) } ?? true }
+
+    /// "Every day", "Weekdays", "Weekends", "Sun–Thu" (three or more days in a row, also across Saturday), "Mon, Wed, Fri"
+    static func label(_ s: String?) -> String {
+        guard let v = set(s) else { return "Every day" }
+        if v == Set(1...5) { return "Weekdays" }
+        if v == [0, 6] { return "Weekends" }
+        let starts = v.filter { !v.contains(($0 + 6) % 7) }
+        if v.count >= 3, starts.count == 1, let a = starts.first { return "\(names[a])–\(names[(a + v.count - 1) % 7])" }
+        return v.sorted().map { names[$0] }.joined(separator: ", ")
     }
 }

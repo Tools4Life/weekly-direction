@@ -1,6 +1,8 @@
 # Weekly Direction iOS — progress log
 
-**Current: a check can be taken back until the habit is due (start-by time, or midnight with no time; never a finished timer), `Rules.canUncheck`, Nov 12. Built after Eddie found his 10 pm bedtime checked in the morning with no way back. Uploaded as 0.2 (14) Nov 12 (commit 06990c7). Open: nothing on the phone is verified yet; a check tapped after midnight still lands on the new day (undecided); the prayer log's save to `data/prayerLog` is unverified against the Firestore rules.** GitHub has everything through 1a48e53; later commits are local until Eddie pushes.
+**Current: a habit can be recorded on any chosen days of the week (Nov 13). The habit editor has seven day buttons (Sunday first) in place of Every day / Weekdays / Weekends; `days` stores nil, "wd", "we" or the chosen weekdays as digits ("01234" = Sunday to Thursday), see `Days` in `Rules.swift`. Built for Eddie's 10 pm bedtime (Sunday to Thursday). 19 tests pass; editor shot at `docs/screenshots/latest/plan-habit.png` (`-OpenScreen plan-habit`). Not uploaded, not on the phone. Open: nothing on the phone is verified yet; a check tapped after midnight still lands on the new day (undecided); the prayer log's save to `data/prayerLog` is unverified against the Firestore rules; the Prayer-tab log position (five options given Nov 12, no pick yet).** Last upload: 0.2 (15), Nov 12 (commit ef0fbd5). The repo moved to `~/Desktop/App Development/weekly-direction` (the build cache's package paths were repointed by hand).
+
+Earlier: a check can be taken back until the habit is due (`Rules.canUncheck`), uploaded as 0.2 (14) Nov 12 (commit 06990c7).
 
 Earlier: 0.2 (13) uploaded Nov 11 (through b174028: mic back on the Prayer tab, prayers by week with AI summaries, caffeine as information with its own page); `summarize` (prayer mode) and `tidy` deployed.
 

@@ -65,6 +65,11 @@ records a thought. A prayer never touches a week.
 `PrayerWeeks.swift` groups the log by week (the week sealed last before the prayer) and asks `summarize` with
 `{mode: "prayers"}` once per finished week; the summary is stored in the same collection as `s-<weekId>` = `{week, summary}`.
 
+## Habit days (Nov 13 2026, iOS only)
+A habit's `days` is nil (every day), "wd", "we", or the chosen weekdays as digits, 0 = Sunday ("01234" = Sunday to Thursday).
+`Days` in `Rules.swift` reads, writes and labels it; `Rules.onDay` is the only test of whether a habit counts on a day. The
+weekend start-by (`byWe`) applies on Saturday and Sunday and is kept only if the habit runs on one of them.
+
 ## Known pitfalls
 - A failing XCTest assertion hangs (XCTest stalls collecting the failure's call stack) instead of printing. `scripts/test.sh`
   caps each test at 60 s; a test that "exceeded execution time allowance" is a failed assertion: print the actual values.

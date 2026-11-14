@@ -45,6 +45,22 @@ final class RulesTests: XCTestCase {
         XCTAssertFalse(Rules.onDay(habit("wr"), Logic.noon("2026-11-08")))
     }
 
+    func testChosenDays() {
+        // Sunday to Thursday: recorded Sun Nov 8 to Thu Nov 12, not Fri Nov 13 or Sat Nov 14
+        let bed = Commitment(["id": "bt", "name": "10 PM Bedtime", "days": "01234", "by": "22:00"])!
+        XCTAssertEqual(["2026-11-08", "2026-11-12", "2026-11-13", "2026-11-14"].map { Rules.onDay(bed, Logic.noon($0)) }, [true, true, false, false])
+        XCTAssertEqual(Days.code([0, 1, 2, 3, 4]), "01234"); XCTAssertEqual(Days.label("01234"), "Sun–Thu")
+        // the web's two values stay as they are, and all seven days (or none) is "every day"
+        XCTAssertEqual(Days.code(Set(1...5)), "wd"); XCTAssertEqual(Days.code([0, 6]), "we")
+        XCTAssertNil(Days.code(Days.all)); XCTAssertNil(Days.code([])); XCTAssertNil(Days.norm("0123456")); XCTAssertNil(Days.norm("x"))
+        XCTAssertEqual(Days.label(nil), "Every day"); XCTAssertEqual(Days.label("wd"), "Weekdays"); XCTAssertEqual(Days.label("we"), "Weekends")
+        XCTAssertEqual(Days.label("135"), "Mon, Wed, Fri"); XCTAssertEqual(Days.label("056"), "Fri–Sun"); XCTAssertEqual(Days.label("06"), "Weekends")
+        // a weekend start-by is kept only when the habit runs on a Saturday or Sunday
+        XCTAssertEqual(PlanView.timing(["days": "01234", "by": "22:00", "byWe": "23:00"])["byWe"] as? String, "23:00")
+        XCTAssertNil(PlanView.timing(["days": "1234", "by": "22:00", "byWe": "23:00"])["byWe"])
+        XCTAssertEqual(PlanView.timing(["days": "1234", "by": "22:00"])["days"] as? String, "1234")
+    }
+
     func testWeekStatsAndCells() {
         let st = Logic.weekStats(w, store.settings)
         XCTAssertEqual(st.kept, 1); XCTAssertEqual(st.days.count, 7); XCTAssertEqual(st.pct, 14)

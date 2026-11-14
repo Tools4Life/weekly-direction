@@ -91,13 +91,14 @@ struct VisionView: View {
             reflection(w)
             Eyebrow(text: "Habits", color: Theme.mu, size: 12).padding(.top, 34).padding(.bottom, 6)
             ForEach(w.commitments) { c in
-                item(c, [c.days == "wd" ? "weekdays" : c.days == "we" ? "weekends" : "", tally(w, c)].filter { !$0.isEmpty }.joined(separator: " · "))
+                item(c, [c.days == nil ? "" : Days.label(c.days).lowercased(), tally(w, c)].filter { !$0.isEmpty }.joined(separator: " · "))
             }
             nav(w)
         } else {
             Rectangle().fill(Theme.rule).frame(height: 1).padding(.top, 44)
-            let groups = [("Every day", w.commitments.filter { $0.days == nil }), ("Weekdays", w.commitments.filter { $0.days == "wd" }),
-                          ("Weekends", w.commitments.filter { $0.days == "we" })].filter { !$0.1.isEmpty }
+            // every day, weekdays, weekends, then each other choice of days in the order the habits come
+            let own = w.commitments.compactMap(\.days).filter { $0 != "wd" && $0 != "we" }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+            let groups = ([nil, "wd", "we"] + own).map { d in (Days.label(d), w.commitments.filter { $0.days == d }) }.filter { !$0.1.isEmpty }
             ForEach(groups, id: \.0) { g in
                 Eyebrow(text: g.0, color: Theme.mu, size: 12).padding(.top, 30).padding(.bottom, 6)
                 ForEach(g.1) { c in item(c, c.planMeta) }
