@@ -1,6 +1,7 @@
 // Draws the app icon's light and tinted versions next to the dark original (AppIcon.png), same cross of squares.
 //   swift scripts/icon.swift WeeklyDirection/Assets.xcassets/AppIcon.appiconset
-// Light (the default appearance): cream background, orange cross bar, dark lower squares.
+// Light (the default appearance): cream background, cross bar in a darker orange than the app's (D15F27; the home
+// screen glass brightens it, Eddie, Nov 14 2026), dark lower squares.
 // Tinted: grey levels on black; iOS adds the tint colour itself.
 import Foundation
 import CoreGraphics
@@ -30,5 +31,5 @@ func draw(_ name: String, bg: CGColor, bar: CGColor, lower: CGColor) {
     CGImageDestinationFinalize(dest)
 }
 
-draw("AppIcon-Light.png", bg: rgb(0xF2EFEA), bar: rgb(0xE8743B), lower: rgb(0x0B0B0C))
+draw("AppIcon-Light.png", bg: rgb(0xF2EFEA), bar: rgb(0xD15F27), lower: rgb(0x0B0B0C))
 draw("AppIcon-Tinted.png", bg: rgb(0x000000), bar: rgb(0xFFFFFF), lower: rgb(0x8C8C8C))
