@@ -10,6 +10,8 @@ struct WidgetPreview: View {
     var body: some View {
         let light = UserDefaults.standard.string(forKey: "MockTheme") == "light"
         var s = WidgetSnapshot.sample; s.light = light; s.day = Rules.ymd(Date())
+        // `-MockWidgetHabits 3`: only the first few sample habits, to see the medium widget with a short day
+        let n = UserDefaults.standard.integer(forKey: "MockWidgetHabits"); if n > 0 { s.habits = Array(s.habits.prefix(n)) }
         let w0 = UserDefaults.standard.string(forKey: "MockMicWord") ?? "Reflect", word: String? = w0 == "none" ? nil : w0
         return ScrollView {
             VStack(spacing: 18) {

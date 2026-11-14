@@ -52,6 +52,9 @@ struct WidgetSnapshot: Codable, Equatable {
                           .init(name: "Guard My Eyes", symbol: "eye", state: "open", meta: "", missAt: nil),
                           .init(name: "Present at Home", symbol: "heart", state: "open", meta: "6:00 pm", missAt: nil)],
         light: false, reviewDue: false)
+    /// the sample week in the app's own theme, for the widget gallery: the preview has the colours the added widget
+    /// will have (Eddie, Nov 14 2026: the gallery showed black while his widget is cream)
+    static var preview: WidgetSnapshot { var s = sample; s.light = load()?.light ?? false; return s }
 }
 
 /// The running habit timer (Lock Screen and Dynamic Island). The countdown runs by itself from `endsAt`.

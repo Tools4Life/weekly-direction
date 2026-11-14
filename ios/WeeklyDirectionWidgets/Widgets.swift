@@ -20,9 +20,9 @@ struct WeekEntry: TimelineEntry {
 }
 
 struct WeekProvider: TimelineProvider {
-    func placeholder(in context: Context) -> WeekEntry { WeekEntry(date: Date(), snap: .sample) }
+    func placeholder(in context: Context) -> WeekEntry { WeekEntry(date: Date(), snap: .preview) }
     func getSnapshot(in context: Context, completion: @escaping (WeekEntry) -> Void) {
-        completion(WeekEntry(date: Date(), snap: context.isPreview ? .sample : WidgetSnapshot.load() ?? .sample))
+        completion(WeekEntry(date: Date(), snap: context.isPreview ? .preview : WidgetSnapshot.load() ?? .preview))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<WeekEntry>) -> Void) {
         let snap = WidgetSnapshot.load(), now = Date()

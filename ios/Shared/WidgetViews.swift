@@ -131,15 +131,16 @@ struct WeekWidgetBody: View {
                 }
             }
             .frame(width: 118, alignment: .leading)
-            // the habits share the full height evenly, first at the top edge and last at the bottom, however many there are
+            // four habits fill the height (first at the top edge, last at the bottom). Fewer keep that same gap and sit
+            // together in the middle instead of spreading out (Eddie, Nov 14 2026: three looked like unrelated lines).
             VStack(alignment: .leading, spacing: 0) {
                 let shown = Array(hs.prefix(4))
                 ForEach(Array(shown.enumerated()), id: \.offset) { i, h in
                     row(h, size: 13, time: false)
-                    if i < shown.count - 1 { Spacer(minLength: 4) }
+                    if i < shown.count - 1 { Spacer(minLength: 4).frame(maxHeight: 20) }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
