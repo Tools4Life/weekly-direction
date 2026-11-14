@@ -70,6 +70,10 @@ A habit's `days` is nil (every day), "wd", "we", or the chosen weekdays as digit
 `Days` in `Rules.swift` reads, writes and labels it; `Rules.onDay` is the only test of whether a habit counts on a day. The
 weekend start-by (`byWe`) applies on Saturday and Sunday and is kept only if the habit runs on one of them.
 
+## App icon (Nov 14 2026)
+Three appearances in `AppIcon.appiconset`: `AppIcon-Light.png` (default), `AppIcon.png` (dark, the original), `AppIcon-Tinted.png`.
+`swift scripts/icon.swift WeeklyDirection/Assets.xcassets/AppIcon.appiconset` redraws the light and tinted ones.
+
 ## Known pitfalls
 - A failing XCTest assertion hangs (XCTest stalls collecting the failure's call stack) instead of printing. `scripts/test.sh`
   caps each test at 60 s; a test that "exceeded execution time allowance" is a failed assertion: print the actual values.
