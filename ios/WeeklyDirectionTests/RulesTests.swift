@@ -223,12 +223,26 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(PrayerWeeks.pages(store.prayerLog + [old], store.weeks).last?.id, "earlier")
     }
 
-    /// a clean-up may drop repetition, but a long dictation may not come back as a gross summary (under 1 word in 5)
+    /// the clean-up is a light touch: a long dictation may not come back with fewer than half its words
     func testTidyMayNotSummarizeALongNote() {
         let long = (0..<300).map { "word\($0)" }.joined(separator: " ")
         let part = { (n: Int) in long.split(separator: " ").prefix(n).joined(separator: " ") }
-        XCTAssertFalse(Tidy.keeps(part(50), of: long))
-        XCTAssertTrue(Tidy.keeps(part(100), of: long))
+        XCTAssertFalse(Tidy.keeps(part(120), of: long))
+        XCTAssertTrue(Tidy.keeps(part(200), of: long))
         XCTAssertTrue(Tidy.keeps("I will pray daily", of: "um so like I will you know pray um daily I mean"))
+    }
+
+    /// taking his own words back swaps only the part that was added, and never touches text he has edited since
+    func testSpokenSwap() {
+        let page = "Typed first.\n\nClean words.\n\nTyped after."
+        XCTAssertEqual(Spoken.swapped(page, from: "Clean words.", to: "um raw words"), "Typed first.\n\num raw words\n\nTyped after.")
+        XCTAssertNil(Spoken.swapped("Clean words, edited.", from: "Clean words.", to: "raw"))
+        XCTAssertEqual(Spoken.swapped("a b a", from: "a", to: "X"), "a b X")
+        Spoken.shared.add("t", raw: "same", clean: "same", mock: true)
+        XCTAssertTrue(Spoken.shared.list("t", mock: true).isEmpty)
+        Spoken.shared.add("t", raw: "um raw", clean: "raw", mock: true)
+        XCTAssertEqual(Spoken.shared.list("t", mock: true).map(\.raw), ["um raw"])
+        Spoken.shared.clear("t", mock: true)
+        XCTAssertTrue(Spoken.shared.list("t", mock: true).isEmpty)
     }
 }

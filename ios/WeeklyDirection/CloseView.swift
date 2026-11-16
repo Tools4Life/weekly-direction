@@ -96,6 +96,7 @@ struct CloseSheet: View {
     private func spoken(_ raw: String) async -> String? {
         let tidy = await Tidy.clean(store, raw, mode: "reflection")
         let text = tidy ?? raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let tidy { Spoken.shared.add(Spoken.reviewKey(weekId), raw: raw, clean: tidy, mock: store.isMock) }
         let cur = review.trimmingCharacters(in: .whitespacesAndNewlines)
         review = cur.isEmpty ? text : cur + "\n\n" + text
         return tidy == nil ? Tidy.asSpoken : nil
@@ -134,6 +135,7 @@ struct CloseSheet: View {
                         Text(lim > 0 ? "Starts at \(lim) mg · AM \(sp.am) · PM \(sp.pm)" : "Caffeine-free").font(Theme.ui(15)).foregroundStyle(Theme.tx).padding(.top, 6)
                     }
                     DictateCard(title: "Reflect on this week", autoStart: router.dictateOnOpen, onText: spoken).padding(.top, 28)
+                    SpokenCompare(key: Spoken.reviewKey(weekId), text: $review)
                     // the Saturday questions are prompts to talk or write from (Eddie, Nov 10 2026): nothing to fill in
                     VStack(alignment: .leading, spacing: 12) {
                         ForEach(questions, id: \.self) { q in
@@ -222,6 +224,7 @@ struct CloseSheet: View {
         if !rated.isEmpty { fields["growth"] = rated }
         store.patchWeek(cur, fields)
         ReviewDraft.set(store, weekId, "")
+        Spoken.shared.clear(Spoken.reviewKey(weekId), mock: store.isMock)
         Haptic.success()
         Sound.play(.day, store.settings)
         router.sheet = nil

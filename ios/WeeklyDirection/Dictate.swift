@@ -91,7 +91,7 @@ struct DictateCard: View {
     }
 }
 
-/// The `tidy` Cloud Function: spoken words cleaned up (fillers, repeats, false starts), never summarized.
+/// The `tidy` Cloud Function: spoken words lightly cleaned (filler, stutters, wrong words), never summarized or rewritten.
 /// Returns nil when it can't be reached, so the caller keeps the words as spoken.
 enum Tidy {
     static let url = URL(string: "https://us-central1-ops-hub-9bebc.cloudfunctions.net/tidy")!
@@ -118,14 +118,14 @@ enum Tidy {
         return t
     }
 
-    /// A clean-up takes out filler and repeats, and a rambling note can honestly lose most of its words that way:
-    /// Eddie spoke for 7 minutes planning a week, got two paragraphs back, and put it down to repetition (Nov 16 2026).
-    /// So this is only a floor against a gross summary: a long note that comes back with fewer than 1 word in 5 is
-    /// refused, and the caller keeps the words as spoken. Short notes are left alone.
+    /// The clean-up is a light touch (filler, stutters, wrong words, tangled sentences), never a summary or a rewrite
+    /// (Eddie, Nov 16 2026, after 7 minutes of planning came back as two paragraphs). So a long note that comes back
+    /// with fewer than half its words is refused, and the caller keeps the words as spoken. Short notes are left alone:
+    /// a few sentences can honestly be mostly filler.
     static func keeps(_ out: String, of raw: String) -> Bool {
         func n(_ s: String) -> Int { s.split(whereSeparator: { $0.isWhitespace }).count }
         let r = n(raw)
-        return r < 120 || Double(n(out)) >= Double(r) * 0.2
+        return r < 120 || Double(n(out)) >= Double(r) * 0.5
     }
 
     /// a proposed rating per question (1 better, 0 same, -1 worse, nil not spoken to) with the sentence it rests on;

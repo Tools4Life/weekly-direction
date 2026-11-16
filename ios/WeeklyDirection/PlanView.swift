@@ -102,6 +102,8 @@ struct PlanView: View {
         .padding(.top, 10)
         DictateCard(title: replan != nil ? "Talk through this week" : "Plan next week", onText: spoken)
             .padding(.top, 26)
+        // taking his own words back changes the vision, which saves the draft like any other edit to it
+        SpokenCompare(key: Spoken.planKey(replan), text: $thoughts)
         Eyebrow(text: "Vision", color: Theme.mu, size: 12).padding(.top, 26)
         field {
             TextField("What do you want this week to be?", text: $thoughts, axis: .vertical)
@@ -170,6 +172,7 @@ struct PlanView: View {
     private func spoken(_ raw: String) async -> String? {
         let tidy = await Tidy.clean(store, raw, mode: "vision")
         let text = tidy ?? raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let tidy { Spoken.shared.add(Spoken.planKey(replan), raw: raw, clean: tidy, mock: store.isMock) }
         let cur = thoughts.trimmingCharacters(in: .whitespacesAndNewlines)
         thoughts = cur.isEmpty ? text : cur + "\n\n" + text
         saveDraft()
@@ -368,6 +371,8 @@ struct PlanView: View {
         ]
         sealed = true
         saveToken += 1
+        // the plan is accepted: the words as spoken are no longer kept
+        Spoken.shared.clear(Spoken.planKey(replan), mock: store.isMock)
         if let old { store.patchWeek(old, week) } else { store.putWeek(id: id, week) }
         // sealing edits to the open week leaves a plan for the next week alone
         if replan == nil || strOf(store.draft?["replan"]) == replan { store.delDraft() }
