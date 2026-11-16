@@ -84,7 +84,9 @@ struct DictateCard: View {
         guard phase == .rec else { return }
         phase = .working; pulse = false
         guard let text = await recorder.finishDictation() else { note = recorder.message ?? "Nothing heard."; phase = .idle; return }
-        note = await onText(text)
+        let said = await onText(text)
+        // the server did not write it down: he is told, because the phone's own words can miss a lot of a long recording
+        note = recorder.dictationFromPhone ? "The voice server didn’t answer. These are the phone’s own words and may be incomplete." : said
         phase = .idle
     }
 }
@@ -112,7 +114,18 @@ enum Tidy {
     /// mode "vision" (a plan) or "reflection" (a review): the same clean-up, told what the note is
     @MainActor static func clean(_ store: Store, _ text: String, mode: String) async -> String? {
         let t = (await call(store, ["mode": mode, "text": text])?["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return t?.isEmpty == false ? t : nil
+        guard let t, !t.isEmpty, keeps(t, of: text) else { return nil }
+        return t
+    }
+
+    /// A clean-up takes out filler and repeats; it never takes out most of what was said. Eddie spoke for 7 minutes
+    /// planning a week and got two paragraphs back (Nov 16 2026). A long note that comes back with fewer than 6 words
+    /// in 10 was summarized, and the caller keeps the words as spoken instead. Short notes are left alone: a few
+    /// sentences can honestly be mostly filler.
+    static func keeps(_ out: String, of raw: String) -> Bool {
+        func n(_ s: String) -> Int { s.split(whereSeparator: { $0.isWhitespace }).count }
+        let r = n(raw)
+        return r < 120 || Double(n(out)) >= Double(r) * 0.6
     }
 
     /// a proposed rating per question (1 better, 0 same, -1 worse, nil not spoken to) with the sentence it rests on;

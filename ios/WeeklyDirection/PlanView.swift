@@ -515,9 +515,9 @@ struct ChipSheet: View {
     }
     private func primary(_ t: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            // filled with the text colour, like a chosen day: the fixed cream had no outline on the light theme
-            Text(t).caps(16).foregroundStyle(Theme.bg).frame(maxWidth: .infinity).frame(height: 50)
-                .background(Theme.tx, in: RoundedRectangle(cornerRadius: Theme.r(14), style: .continuous))
+            // orange, like "Seal the week" (Eddie, Nov 16 2026); the fixed cream it had showed no button on the light theme
+            Text(t).caps(16).foregroundStyle(Theme.onAc).frame(maxWidth: .infinity).frame(height: 50)
+                .background(Theme.ac, in: RoundedRectangle(cornerRadius: Theme.r(14), style: .continuous))
         }
     }
 

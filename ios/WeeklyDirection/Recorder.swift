@@ -171,6 +171,8 @@ final class Recorder: NSObject, ObservableObject {
 
     /// the recording in progress belongs to a screen, not the journal
     private(set) var dictating = false
+    /// the last dictation's text is what the phone recognised, because the server did not answer
+    private(set) var dictationFromPhone = false
 
     func startDictation() async -> Bool {
         guard state == .idle, !dictating else { return false }
@@ -183,6 +185,7 @@ final class Recorder: NSObject, ObservableObject {
     /// stops the recording and returns its text; nothing is queued or written. The transcript comes from the server;
     /// if that fails, the words recognised on the phone are returned instead.
     func finishDictation(cancel: Bool = false) async -> String? {
+        dictationFromPhone = false
         guard dictating else { return nil }
         guard state == .rec, let r = recorder else { abortIfStarting(); dictating = false; return nil }
         meter?.invalidate(); meter = nil
@@ -199,19 +202,25 @@ final class Recorder: NSObject, ObservableObject {
         Haptic.micOff()
         if dur < 1.5 { say("Too short"); return nil }
         guard let store, store.online else { return heard.isEmpty ? nil : heard }
-        do {
-            var req = URLRequest(url: Self.voiceURL)
-            req.httpMethod = "POST"
-            req.setValue("Bearer " + (try await store.token()), forHTTPHeaderField: "Authorization")
-            req.setValue("audio/mp4", forHTTPHeaderField: "Content-Type")
-            req.setValue(String(Int(dur.rounded())), forHTTPHeaderField: "X-Duration")
-            let (data, resp) = try await URLSession.shared.upload(for: req, fromFile: url)
-            guard (200..<300).contains((resp as? HTTPURLResponse)?.statusCode ?? 0) else { throw URLError(.badServerResponse) }
-            let text = (((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["text"] as? String ?? "")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            if !text.isEmpty { return text }
-        } catch {}
+        // two tries, each allowed as long as the server's own limit (120 s): a long recording takes a while to write
+        // down, and the default 60 s gave up on it and silently used the phone's words instead
+        for _ in 0..<2 {
+            do {
+                var req = URLRequest(url: Self.voiceURL)
+                req.httpMethod = "POST"
+                req.timeoutInterval = 130
+                req.setValue("Bearer " + (try await store.token()), forHTTPHeaderField: "Authorization")
+                req.setValue("audio/mp4", forHTTPHeaderField: "Content-Type")
+                req.setValue(String(Int(dur.rounded())), forHTTPHeaderField: "X-Duration")
+                let (data, resp) = try await URLSession.shared.upload(for: req, fromFile: url)
+                guard (200..<300).contains((resp as? HTTPURLResponse)?.statusCode ?? 0) else { throw URLError(.badServerResponse) }
+                let text = (((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["text"] as? String ?? "")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                if !text.isEmpty { return text }
+            } catch {}
+        }
         if heard.isEmpty { say("Couldn’t reach the voice server"); return nil }
+        dictationFromPhone = true
         return heard
     }
 

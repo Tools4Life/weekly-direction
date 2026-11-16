@@ -222,4 +222,13 @@ final class RulesTests: XCTestCase {
         let old = PrayerEntry(id: "x", at: Rules.localDate("2026-09-01", "07:00")!.timeIntervalSince1970 * 1000, text: "Early prayer.")
         XCTAssertEqual(PrayerWeeks.pages(store.prayerLog + [old], store.weeks).last?.id, "earlier")
     }
+
+    /// a clean-up may not drop most of a long dictation (7 minutes spoken, two paragraphs back, Nov 16 2026)
+    func testTidyMayNotSummarizeALongNote() {
+        let long = (0..<300).map { "word\($0)" }.joined(separator: " ")
+        let part = { (n: Int) in long.split(separator: " ").prefix(n).joined(separator: " ") }
+        XCTAssertFalse(Tidy.keeps(part(120), of: long))
+        XCTAssertTrue(Tidy.keeps(part(240), of: long))
+        XCTAssertTrue(Tidy.keeps("I will pray daily", of: "um so like I will you know pray um daily I mean"))
+    }
 }
