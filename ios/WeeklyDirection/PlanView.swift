@@ -420,16 +420,15 @@ struct ChipSheet: View {
                     .onChange(of: name) { _, _ in needName = false }
                     .padding(.top, 16)
                 Eyebrow(text: "Days", color: Theme.mu, size: 12).padding(.top, 22)
-                // one button per day, Sunday first; the last day left can't be turned off. A chosen day is filled with the
-                // text colour (cream on dark, near-black on light): the fixed cream it had was invisible on the light theme
-                // (Eddie, Nov 15 2026).
+                // one button per day, Sunday first; the last day left can't be turned off. A chosen day is orange, like the
+                // chosen icon below (Eddie, Nov 16 2026); the fixed cream it had was invisible on the light theme.
                 HStack(spacing: 6) {
                     ForEach(0..<7, id: \.self) { d in
                         let on = days.contains(d)
                         Button { if !on { days.insert(d) } else if days.count > 1 { days.remove(d) } } label: {
-                            Text(String(Self.dayNames[d].prefix(1))).font(Theme.ui(15)).foregroundStyle(on ? Theme.bg : Theme.mu)
+                            Text(String(Self.dayNames[d].prefix(1))).font(Theme.ui(15)).foregroundStyle(on ? Theme.onAc : Theme.mu)
                                 .frame(maxWidth: .infinity).frame(height: 40)
-                                .background(on ? Theme.tx : Color.clear, in: RoundedRectangle(cornerRadius: Theme.r(12), style: .continuous))
+                                .background(on ? Theme.ac : Color.clear, in: RoundedRectangle(cornerRadius: Theme.r(12), style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: Theme.r(12), style: .continuous).stroke(on ? Color.clear : Theme.line, lineWidth: 1))
                         }
                         .accessibilityLabel(Self.dayNames[d]).accessibilityAddTraits(on ? .isSelected : [])
