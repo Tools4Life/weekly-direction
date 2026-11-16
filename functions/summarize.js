@@ -11,6 +11,8 @@ const DAY_REQ = 40, MAX_CHARS = 20000;
 const SYSTEM = `You summarize one week of a man's private journal: his weekly focus word, his Saturday review answers, and entries he wrote or spoke during the week.
 Write 2 to 4 sentences, at most 70 words, in first person as if he wrote it ("I ...").
 Stay strictly faithful: only what he actually said, in his own terms and tone. Keep concrete specifics (places, habits, struggles, scripture he named).
+Never connect things he did not connect. An event he mentions (an anniversary, a call, a trip) and a thought or struggle he mentions elsewhere are separate facts: do not say one happened on, during, at, because of or after the other unless he said so himself. Things he listed side by side stay side by side, each in its own clause or sentence.
+If it does not all fit, leave something out; never merge two things to save words.
 Do not add advice, encouragement, praise, interpretation, theology, or anything he did not say. Do not mention the focus word unless he did. No headings, no quotes, no lists.`;
 // A week of spoken prayers (iOS prayer log): { mode: "prayers", text, focus } -> { summary, mode: "prayers" }.
 // The app only keeps a prayer summary when the reply says mode "prayers", so an older deploy can never store a journal-style one.
