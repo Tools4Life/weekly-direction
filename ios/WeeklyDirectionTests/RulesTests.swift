@@ -223,12 +223,12 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(PrayerWeeks.pages(store.prayerLog + [old], store.weeks).last?.id, "earlier")
     }
 
-    /// a clean-up may not drop most of a long dictation (7 minutes spoken, two paragraphs back, Nov 16 2026)
+    /// a clean-up may drop repetition, but a long dictation may not come back as a gross summary (under 1 word in 5)
     func testTidyMayNotSummarizeALongNote() {
         let long = (0..<300).map { "word\($0)" }.joined(separator: " ")
         let part = { (n: Int) in long.split(separator: " ").prefix(n).joined(separator: " ") }
-        XCTAssertFalse(Tidy.keeps(part(120), of: long))
-        XCTAssertTrue(Tidy.keeps(part(240), of: long))
+        XCTAssertFalse(Tidy.keeps(part(50), of: long))
+        XCTAssertTrue(Tidy.keeps(part(100), of: long))
         XCTAssertTrue(Tidy.keeps("I will pray daily", of: "um so like I will you know pray um daily I mean"))
     }
 }
