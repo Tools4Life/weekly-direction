@@ -299,7 +299,10 @@ final class Recorder: NSObject, ObservableObject {
             let j = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
             guard (200..<300).contains(code) else { throw VoiceError(status: code, detail: "\(j["detail"] ?? j["error"] ?? "")") }
-            let text = (j["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let heardText = (j["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            // the same light clean-up as a dictated plan (Eddie, Nov 16 2026): filler, stutters and wrong words only.
+            // If it can't be reached, or the server is an older one that still merges and drops, his words go in as heard.
+            let text = heardText.isEmpty ? "" : await Tidy.clean(store, heardText, mode: isPrayer ? "prayer" : "thought", lightOnly: true) ?? heardText
             if !text.isEmpty, isPrayer {
                 // the recording is only deleted once the log has the words
                 do { try await store.addPrayerLog(at: at, text: text) }

@@ -111,9 +111,14 @@ enum Tidy {
         } catch { return nil }
     }
 
-    /// mode "vision" (a plan) or "reflection" (a review): the same clean-up, told what the note is
-    @MainActor static func clean(_ store: Store, _ text: String, mode: String) async -> String? {
-        let t = (await call(store, ["mode": mode, "text": text])?["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// mode "vision" (a plan), "reflection" (a review), "thought" (a journal entry) or "prayer": the same clean-up, told
+    /// what the note is. `lightOnly`: accept the result only from a server that says its clean-up is the light one
+    /// (`light: true`); a journal entry or a prayer was never cleaned before, so an older deploy must not start
+    /// merging and dropping his words.
+    @MainActor static func clean(_ store: Store, _ text: String, mode: String, lightOnly: Bool = false) async -> String? {
+        let j = await call(store, ["mode": mode, "text": text])
+        if lightOnly, j?["light"] as? Bool != true { return nil }
+        let t = (j?["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let t, !t.isEmpty, keeps(t, of: text) else { return nil }
         return t
     }
