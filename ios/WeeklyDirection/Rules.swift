@@ -41,6 +41,14 @@ enum Rules {
 
     static func graceDay(_ k: String) -> Bool { k >= graceFrom }
 
+    /// The week's focus: one word, or two (Eddie, Nov 21 2026: "living soberly"). Never more, single spaces only.
+    /// `typing` keeps the one space after the first word so the second can be typed.
+    static func focusWords(_ v: String, typing: Bool = false) -> String {
+        let w = v.split(whereSeparator: { $0.isWhitespace })
+        let t = w.prefix(2).joined(separator: " ")
+        return typing && w.count == 1 && v.last?.isWhitespace == true ? t + " " : t
+    }
+
     /// 0 = Sunday ... 6 = Saturday, like JavaScript's getDay()
     static func weekday(_ d: Date) -> Int { cal.component(.weekday, from: d) - 1 }
 
@@ -56,6 +64,26 @@ enum Rules {
         return by
     }
 
+    /// the start of the habit's time window on that day, nil when it has a plain start-by (or no time)
+    static func fromOf(_ k: String, _ c: Commitment) -> String? {
+        guard c.by != nil, let f = c.from else { return nil }
+        let d = weekday(localDate(k, "12:00")!)
+        if (d == 0 || d == 6), let we = c.fromWe { return we }
+        return f
+    }
+
+    /// How long after its time a habit still counts. A start-by has 2 hours of grace (from Nov 8 2026). A window has
+    /// none: it is missed at its end (Eddie, Nov 21 2026).
+    static func grace(_ k: String, _ c: Commitment) -> TimeInterval {
+        c.from != nil ? 0 : graceDay(k) ? graceSeconds : 0
+    }
+
+    /// "5:30 am – 8:30 am" for a window, "8:30 am" for a start-by, "" with no time
+    static func span(_ w: Week, _ k: String, _ c: Commitment) -> String {
+        guard let by = byOf(w, k, c) else { return "" }
+        return fromOf(k, c).map { "\(Fmt.clock($0)) – \(Fmt.clock(by))" } ?? Fmt.clock(by)
+    }
+
     static func byOf(_ w: Week, _ k: String, _ c: Commitment) -> String? {
         guard c.by != nil else { return nil }
         if let rs = w.value(k, c.id + "@rs") as? String, !rs.isEmpty { return rs }
@@ -65,7 +93,7 @@ enum Rules {
     /// on the sealing day, a start-by (plus grace) that had already passed before sealing doesn't apply
     static func deadline(_ k: String, _ c: Commitment, _ w: Week) -> Date? {
         guard let b = byOf(w, k, c), let t = localDate(k, b) else { return nil }
-        if k == ymd(w.sealedAt), t.addingTimeInterval(graceDay(k) ? graceSeconds : 0) < w.sealedAt { return nil }
+        if k == ymd(w.sealedAt), t.addingTimeInterval(grace(k, c)) < w.sealedAt { return nil }
         return t
     }
 
@@ -77,6 +105,7 @@ enum Rules {
             return now >= start.addingTimeInterval(TimeInterval(m * 60)) ? .fin : .run
         }
         guard let dl = deadline(k, c, w), now > dl else { return .open }
+        if c.from != nil { return .miss }      // a window ends at its end
         if !graceDay(k) { return .late }
         return now > dl.addingTimeInterval(graceSeconds) ? .miss : .grace
     }

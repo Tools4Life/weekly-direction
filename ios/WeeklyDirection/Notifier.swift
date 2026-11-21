@@ -56,6 +56,12 @@ final class Notifier: ObservableObject {
             let open = { (c: Commitment) in !w.flag(k, c.id) && !w.flag(k, c.id + "@fail") }
             for c in habits where c.by != nil && open(c) && w.run(k, c.id) == nil {
                 guard let by = Rules.byOf(w, k, c), let t = Rules.localDate(k, by) else { continue }
+                if let from = Rules.fromOf(k, c), let f = Rules.localDate(k, from) {
+                    // a window: told when it opens and 15 minutes before it closes; there is no grace after it
+                    out.append(Item(id: "from:\(k):\(c.id)", at: f, title: c.name, body: "Your window is open until \(Fmt.clock(by))."))
+                    out.append(Item(id: "by:\(k):\(c.id)", at: t.addingTimeInterval(-15 * 60), title: c.name, body: "The window closes at \(Fmt.clock(by)) — 15 minutes left or it’s missed."))
+                    continue
+                }
                 out.append(Item(id: "by:\(k):\(c.id)", at: t.addingTimeInterval(-15 * 60), title: c.name, body: "Start by \(Fmt.clock(by)) — 15 minutes left."))
                 if Rules.graceDay(k) {
                     let g = t.addingTimeInterval(Rules.graceSeconds)
@@ -71,7 +77,7 @@ final class Notifier: ObservableObject {
                 let left = habits.filter { c in
                     guard open(c) else { return false }
                     if Rules.graceDay(k), c.by != nil, w.run(k, c.id) == nil, let by = Rules.byOf(w, k, c), let t = Rules.localDate(k, by),
-                       eve > t.addingTimeInterval(Rules.graceSeconds) { return false }      // missed by then
+                       eve > t.addingTimeInterval(Rules.grace(k, c)) { return false }      // missed by then
                     return true
                 }
                 if !left.isEmpty {

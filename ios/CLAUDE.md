@@ -70,6 +70,12 @@ A habit's `days` is nil (every day), "wd", "we", or the chosen weekdays as digit
 `Days` in `Rules.swift` reads, writes and labels it; `Rules.onDay` is the only test of whether a habit counts on a day. The
 weekend start-by (`byWe`) applies on Saturday and Sunday and is kept only if the habit runs on one of them.
 
+## Time windows and a two-word focus (Nov 21 2026, iOS only)
+A habit with `from` ("HH:mm", optional `fromWe`) has a time window whose end is `by` (`byWe`): done any time that day up to the
+end counts (before the start too), and it is missed at the end with no grace; a timed habit only has to be started by then.
+Without `from`, `by` is a start-by with 2 h grace as before. `Rules.grace(k, c)` is the only place that decides which applies.
+A window cannot cross midnight. The focus is one or two words (`Rules.focusWords`).
+
 ## App icon (Nov 14 2026)
 Three appearances in `AppIcon.appiconset`: `AppIcon-Light.png` (default), `AppIcon.png` (dark, the original), `AppIcon-Tinted.png`.
 `swift scripts/icon.swift WeeklyDirection/Assets.xcassets/AppIcon.appiconset` redraws the light and tinted ones.

@@ -13,10 +13,15 @@ struct Commitment: Identifiable, Equatable {
     let chipId: String?
     let name: String
     let icon: String?
-    /// "HH:mm" start-by on weekdays, or nil
+    /// "HH:mm" start-by on weekdays, or nil. With `from` set it is the END of a window instead (see `from`).
     let by: String?
-    /// "HH:mm" start-by on Saturday and Sunday, if different
+    /// "HH:mm" start-by (or window end) on Saturday and Sunday, if different
     let byWe: String?
+    /// "HH:mm" start of a time window (Eddie, Nov 21 2026: "between 5:30 and 8:30" instead of "by 8:30"). When set, the
+    /// habit is done any time that day up to `by` and is missed at `by`: the window is the whole allowance, no grace.
+    let from: String?
+    /// the window's start on Saturday and Sunday, if different
+    let fromWe: String?
     /// nil = every day, "wd" = weekdays, "we" = weekends, or the chosen weekdays as digits ("01234" = Sunday to Thursday); see `Days`
     let days: String?
     /// minutes for a timed habit
@@ -32,6 +37,9 @@ struct Commitment: Identifiable, Equatable {
         icon = strOf(d["icon"])
         by = strOf(d["by"])
         byWe = strOf(d["byWe"])
+        // a window needs its end: a start alone means nothing
+        from = by == nil ? nil : strOf(d["from"])
+        fromWe = from == nil ? nil : strOf(d["fromWe"])
         days = Days.norm(d["days"] as? String)
         min = intOf(d["min"]).flatMap { $0 > 0 ? $0 : nil }
         about = strOf(d["about"])

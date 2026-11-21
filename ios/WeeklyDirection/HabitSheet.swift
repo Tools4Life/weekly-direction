@@ -68,8 +68,14 @@ struct HabitSheet: View {
     private func facts(_ c: Commitment) -> [(String, String)] {
         var out = [("calendar", Days.label(c.days))]
         if let by = c.by {
-            let we = c.byWe.flatMap { $0 != by && Days.hasWeekend(c.days) ? ", weekends \(Fmt.clock($0))" : nil } ?? ""
-            out.append(("clock", "Start by \(Fmt.clock(by))\(we)"))
+            if let from = c.from {
+                let wf = c.fromWe ?? from, wb = c.byWe ?? by
+                let we = Days.hasWeekend(c.days) && (wf != from || wb != by) ? ", weekends \(Fmt.clock(wf)) to \(Fmt.clock(wb))" : ""
+                out.append(("clock", "Between \(Fmt.clock(from)) and \(Fmt.clock(by))\(we)"))
+            } else {
+                let we = c.byWe.flatMap { $0 != by && Days.hasWeekend(c.days) ? ", weekends \(Fmt.clock($0))" : nil } ?? ""
+                out.append(("clock", "Start by \(Fmt.clock(by))\(we)"))
+            }
         }
         if let m = c.min { out.append(("timer", "\(m) minute timer")) }
         return out
@@ -81,6 +87,7 @@ struct HabitSheet: View {
         let dayName = k == today ? "today" : Fmt.dowl[Rules.weekday(Logic.noon(k))]
         let by = Rules.byOf(w, k, c).map(Fmt.clock) ?? ""
         let graceEnd = Rules.deadline(k, c, w).map { Fmt.clock($0.addingTimeInterval(Rules.graceSeconds)) } ?? ""
+        let from = Rules.fromOf(k, c).map(Fmt.clock)
         var s: String
         if k < today {
             // a past day can't be checked off any more; in the open week it can still be corrected to failed
@@ -92,10 +99,10 @@ struct HabitSheet: View {
             case .done: s = late ? "Done \(dayName), late." : "Done \(dayName)."
             case .late: s = "Not started by \(by). You can still do it; it’ll be logged as late."
             case .grace: s = "Past \(by). Start by \(graceEnd) and it still counts on time. After that it’s missed."
-            case .miss: s = "Missed today. The grace window closed at \(graceEnd). This is final."
+            case .miss: s = from != nil ? "Missed today. The window closed at \(by). This is final." : "Missed today. The grace window closed at \(graceEnd). This is final."
             case .fail: s = "Failed \(dayName). This is final."
             case .run: s = "Timer running."
-            default: s = "Not done \(dayName) yet."
+            default: s = from.map { "Not done \(dayName) yet. The window is \($0) to \(by); after \(by) it’s missed." } ?? "Not done \(dayName) yet."
             }
         }
         if c.by != nil, w.flag(k, c.id + "@rs"), let base = Rules.baseBy(k, c) {

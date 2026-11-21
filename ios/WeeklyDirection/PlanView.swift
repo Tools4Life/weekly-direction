@@ -80,11 +80,11 @@ struct PlanView: View {
     @ViewBuilder private var form: some View {
         Eyebrow(text: replan != nil ? "This week" : first ? "Your first week" : "Next week", color: Theme.ac)
         Text(replan != nil ? "Edit the week" : "Plan the week").title(30).foregroundStyle(Theme.tx).padding(.top, 4)
-        Eyebrow(text: "Focus word", color: Theme.mu, size: 12).padding(.top, 26)
-        TextField("One word", text: $focus)
+        Eyebrow(text: "Focus", color: Theme.mu, size: 12).padding(.top, 26)
+        TextField("One or two words", text: $focus)
             .font(Theme.serif(40)).foregroundStyle(Theme.tx).autocorrectionDisabled()
             .onChange(of: focus) { _, v in
-                let t = v.replacingOccurrences(of: "\\s+", with: "", options: .regularExpression)
+                let t = Rules.focusWords(v, typing: true)
                 if t != v { focus = t } else { saveDraft() }
             }
             .accessibilityIdentifier("planFocus")
@@ -152,7 +152,7 @@ struct PlanView: View {
         let ok = !focus.isEmpty && !tray.isEmpty
         return VStack(spacing: 8) {
             if !ok {
-                Text(focus.isEmpty && tray.isEmpty ? "Choose a focus word and at least one habit." : focus.isEmpty ? "Choose a focus word." : "Add at least one habit.")
+                Text(focus.isEmpty && tray.isEmpty ? "Choose a focus and at least one habit." : focus.isEmpty ? "Choose a focus." : "Add at least one habit.")
                     .font(Theme.ui(14)).foregroundStyle(Theme.mu)
             }
             Button { seal() } label: {
@@ -276,7 +276,9 @@ struct PlanView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { ready = true; opened = sig() }
         if router.chipOnOpen, store.isMock {      // screenshots: a habit kept Sunday to Thursday, in its editor
             router.chipOnOpen = false
-            let src: [String: Any] = ["id": "bt", "name": "10 PM Bedtime", "icon": "bed", "days": "01234", "by": "22:00"]
+            var src: [String: Any] = ["id": "bt", "name": "10 PM Bedtime", "icon": "bed", "days": "01234", "by": "22:00"]
+            // `-MockWindow 1`: the same habit with a time window, 9 to 10 pm
+            if UserDefaults.standard.bool(forKey: "MockWindow") { src["from"] = "21:00" }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { chipSheet = ChipEdit(mode: .tray, source: src) }
         }
     }
@@ -292,6 +294,11 @@ struct PlanView: View {
         if let days { o["days"] = days }
         if let by { o["by"] = by }
         if let by, let byWe, byWe != by, Days.hasWeekend(days) { o["byWe"] = byWe }
+        // a time window: `from` is its start and `by` its end (weekend start only if different and the habit has a weekend day)
+        if by != nil, let from = strOf(c["from"]) {
+            o["from"] = from
+            if let fromWe = strOf(c["fromWe"]), fromWe != from, Days.hasWeekend(days) { o["fromWe"] = fromWe }
+        }
         if let m = intOf(c["min"]), m > 0 { o["min"] = m }
         if let a = strOf(c["about"]) { o["about"] = a }
         return o
@@ -340,7 +347,7 @@ struct PlanView: View {
     private func applyTray(_ id: String, _ fields: [String: Any]) {
         guard let i = tray.firstIndex(where: { $0["id"] as? String == id }) else { return }
         var rest = tray[i]
-        for k in ["by", "byWe", "min", "about", "days"] { rest[k] = nil }
+        for k in ["by", "byWe", "from", "fromWe", "min", "about", "days"] { rest[k] = nil }
         rest["name"] = fields["name"]; rest["icon"] = fields["icon"]
         rest.merge(Self.timing(fields)) { $1 }
         tray[i] = rest
@@ -360,7 +367,7 @@ struct PlanView: View {
         var id = replan ?? Rules.ymd(Date(timeIntervalSince1970: sealedAt / 1000))
         if replan == nil, store.weeks.contains(where: { $0.id == id }) { id += "-" + String(newUid().suffix(4)) }
         let week: [String: Any] = [
-            "status": "active", "focus": focus,
+            "status": "active", "focus": Rules.focusWords(focus),
             "verse": verse.trimmingCharacters(in: .whitespacesAndNewlines), "verseRef": verseRef.trimmingCharacters(in: .whitespacesAndNewlines),
             "sealedAt": sealedAt, "closedAt": NSNull(),
             "commitments": tray.map { Self.habit($0, id: $0["id"] as? String ?? newUid(), chipId: strOf($0["chipId"])) },
@@ -405,6 +412,11 @@ struct ChipSheet: View {
     @State private var days = Days.all
     @State private var by: Date?
     @State private var byWe: Date?
+    /// the start of a time window; with it, `by` is the window's end
+    @State private var from: Date?
+    @State private var fromWe: Date?
+    /// a window whose start is not before its end
+    @State private var badWindow = false
     @State private var minutes = ""
     @State private var about = ""
     @State private var needName = false
@@ -440,8 +452,31 @@ struct ChipSheet: View {
                     }
                 }
                 .buttonStyle(.plain).padding(.top, 8)
-                timeRow("Start by", $by).padding(.top, 20)
-                if days.contains(0) || days.contains(6) { timeRow("Weekends", $byWe).padding(.top, 10) }
+                // A plain start-by (2 hours of grace after it), or a window: done any time up to its end, missed at its end
+                // (Eddie, Nov 21 2026: "between 5:30 and 8:30" instead of "by 8:30").
+                let weekend = days.contains(0) || days.contains(6)
+                if by != nil, from != nil {
+                    timeRow("Between", $from).padding(.top, 20)
+                    timeRow("And", $by).padding(.top, 10)
+                    if weekend {
+                        timeRow("Weekends between", $fromWe).padding(.top, 10)
+                        timeRow("Weekends and", $byWe).padding(.top, 10)
+                    }
+                    Text(badWindow ? "The window has to start before it ends." : "Done any time up to the end counts. After it, it’s missed: a window has no grace.")
+                        .font(Theme.ui(14)).foregroundStyle(badWindow ? Theme.danger : Theme.mu).fullWidth().padding(.top, 8)
+                } else {
+                    timeRow("Start by", $by).padding(.top, 20)
+                    if weekend { timeRow("Weekends", $byWe).padding(.top, 10) }
+                    if by != nil {
+                        HStack {
+                            Text("Or a window").caps(16).foregroundStyle(Theme.tx)
+                            Spacer()
+                            Button("Set a start") { from = by.map { $0.addingTimeInterval(-3600) } }.font(Theme.ui(15)).foregroundStyle(Theme.ac)
+                                .accessibilityIdentifier("setWindow")
+                        }
+                        .frame(minHeight: 36).padding(.top, 10)
+                    }
+                }
                 HStack {
                     Text("Minutes (timed habit)").caps(16).foregroundStyle(Theme.tx)
                     Spacer()
@@ -473,6 +508,7 @@ struct ChipSheet: View {
             let s = edit.source
             name = s["name"] as? String ?? ""; icon = strOf(s["icon"]) ?? "sun"; days = Days.set(s["days"] as? String) ?? Days.all
             by = strOf(s["by"]).flatMap(Self.time); byWe = strOf(s["byWe"]).flatMap(Self.time)
+            from = by == nil ? nil : strOf(s["from"]).flatMap(Self.time); fromWe = from == nil ? nil : strOf(s["fromWe"]).flatMap(Self.time)
             minutes = intOf(s["min"]).map(String.init) ?? ""; about = s["about"] as? String ?? ""
             if name.isEmpty { nameFocus = true }
         }
@@ -533,9 +569,19 @@ struct ChipSheet: View {
         let ab = about.trimmingCharacters(in: .whitespacesAndNewlines)
         let byS = by.map(Self.hm), weS = byWe.map(Self.hm)
         let we: String? = byS != nil && Days.hasWeekend(d) && weS != nil && weS != byS ? weS : nil
+        // a window: its start, and a weekend start if different; each day's start has to come before that day's end
+        let fromS: String? = byS == nil ? nil : from.map(Self.hm)
+        let fweS = fromWe.map(Self.hm)
+        let fromWeS: String? = fromS != nil && Days.hasWeekend(d) && fweS != nil && fweS != fromS ? fweS : nil
+        if let fromS, let byS {
+            let weekdayBad = fromS >= byS, weekendBad = Days.hasWeekend(d) && (fromWeS ?? fromS) >= (we ?? byS)
+            if weekdayBad || weekendBad { badWindow = true; return }
+        }
+        badWindow = false
         let mn = max(0, min(240, Int(minutes) ?? 0))
         // every field, null when unset (what the web writes when it saves a library habit)
         let full: [String: Any] = ["name": nm, "icon": icon, "by": byS ?? NSNull() as Any, "byWe": we ?? NSNull() as Any,
+                                   "from": fromS ?? NSNull() as Any, "fromWe": fromWeS ?? NSNull() as Any,
                                    "min": mn > 0 ? mn as Any : NSNull(), "about": ab.isEmpty ? NSNull() as Any : ab, "days": d ?? NSNull() as Any]
         switch a {
         case "tray":

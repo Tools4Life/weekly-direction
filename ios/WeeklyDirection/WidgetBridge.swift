@@ -32,7 +32,7 @@ enum WidgetBridge {
             let state = st == .done ? "done" : st == .fail ? "fail" : st == .miss ? "miss" : st == .run || st == .fin ? "run" : "open"
             let by = day == nil ? nil : Rules.byOf(w, k, c).map(Fmt.clock)
             return .init(name: c.name, symbol: Theme.symbol(c.icon), state: state, meta: by ?? c.min.map { "\($0) min" } ?? "",
-                         missAt: day == nil ? nil : Rules.deadline(k, c, w).map { $0.addingTimeInterval(Rules.graceSeconds) })
+                         missAt: day == nil ? nil : Rules.deadline(k, c, w).map { $0.addingTimeInterval(Rules.grace(k, c)) })
         }
         let light = s.theme == "light"
         return WidgetSnapshot(focus: w.focus, range: Fmt.weekRange(w, s), verse: w.verse ?? "", verseRef: w.verseRef ?? "", day: k,

@@ -359,7 +359,8 @@ struct HabitCard: View {
     /// the subtitle, word for word from the web app
     private func meta(_ st: HabitState, _ k: String, _ r: Double?) -> String {
         let rs = week.flag(k, c.id + "@rs"), late = week.flag(k, c.id + "@late")
-        let by = Rules.byOf(week, k, c).map(Fmt.clock) ?? ""
+        // a window shows both ends ("5:30 am – 8:30 am"); a start-by shows its time
+        let by = Rules.span(week, k, c)
         let minutes = c.min.map { "\($0) min" } ?? ""
         switch st {
         case .miss: return "missed"

@@ -245,4 +245,34 @@ final class RulesTests: XCTestCase {
         Spoken.shared.clear("t", mock: true)
         XCTAssertTrue(Spoken.shared.list("t", mock: true).isEmpty)
     }
+
+    /// the focus is one or two words, never more
+    func testFocusIsOneOrTwoWords() {
+        XCTAssertEqual(Rules.focusWords("Sobriety"), "Sobriety")
+        XCTAssertEqual(Rules.focusWords("  Living   soberly  now "), "Living soberly")
+        XCTAssertEqual(Rules.focusWords("Living ", typing: true), "Living ")
+        XCTAssertEqual(Rules.focusWords("Living soberly ", typing: true), "Living soberly")
+        XCTAssertEqual(Rules.focusWords(" ", typing: true), "")
+    }
+
+    /// A time window (Eddie, Nov 21 2026): done any time that day up to its end, missed at its end with no grace;
+    /// a habit without one keeps start-by plus 2 hours.
+    func testTimeWindow() {
+        let k = "2026-11-11", sat = "2026-11-14"
+        let c = Commitment(["id": "win", "name": "Morning Devotion", "from": "05:30", "by": "08:30", "fromWe": "07:00", "byWe": "10:00"])!
+        XCTAssertEqual(Rules.state(w, k, c, now: Rules.localDate(k, "05:10")!), .open)      // before the window: still open
+        XCTAssertEqual(Rules.state(w, k, c, now: Rules.localDate(k, "08:30")!), .open)
+        XCTAssertEqual(Rules.state(w, k, c, now: Rules.localDate(k, "08:31")!), .miss)      // no grace
+        XCTAssertEqual(Rules.grace(k, c), 0)
+        XCTAssertEqual(Rules.grace(k, habit("wr")), 2 * 3600)                                // a start-by is unchanged
+        XCTAssertEqual(Rules.fromOf(k, c), "05:30"); XCTAssertEqual(Rules.fromOf(sat, c), "07:00"); XCTAssertEqual(Rules.baseBy(sat, c), "10:00")
+        XCTAssertEqual(Rules.span(w, k, c), "5:30 am – 8:30 am"); XCTAssertEqual(Rules.span(w, k, habit("wr")), "7:30 am")
+        XCTAssertNil(Rules.fromOf(k, habit("wr")))
+        // a start with no end is not a window
+        XCTAssertNil(Commitment(["id": "x", "name": "X", "from": "05:30"])!.from)
+        // only the fields that are set are saved; a weekend start equal to the weekday one is dropped
+        let t = PlanView.timing(["by": "08:30", "from": "05:30", "fromWe": "05:30", "byWe": "10:00"])
+        XCTAssertEqual(t["from"] as? String, "05:30"); XCTAssertNil(t["fromWe"]); XCTAssertEqual(t["byWe"] as? String, "10:00")
+        XCTAssertNil(PlanView.timing(["from": "05:30"])["from"])
+    }
 }
