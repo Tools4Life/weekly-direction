@@ -474,8 +474,10 @@ struct ChipSheet: View {
                 .buttonStyle(.plain).padding(.top, 8)
                 if let b = by {
                     timeBlock(start: from.map { f in Binding(get: { f }, set: { from = $0 }) }, end: Binding(get: { b }, set: { by = $0 })).padding(.top, 14)
-                    if weekend {
-                        Toggle(isOn: Binding(get: { weekendOn }, set: { on in byWe = on ? b : nil; fromWe = on ? from : nil })) {
+                    // a window is one time for every day the habit runs (Eddie, Nov 22 2026: "lock in one time for all days");
+                    // only a start-by can differ on Saturday and Sunday
+                    if weekend, kind == 1 {
+                        Toggle(isOn: Binding(get: { weekendOn }, set: { on in byWe = on ? b : nil; fromWe = nil })) {
                             Text("Different on weekends").font(Theme.ui(16)).foregroundStyle(Theme.tx)
                         }
                         .tint(Theme.ac).padding(.top, 14)
@@ -520,7 +522,8 @@ struct ChipSheet: View {
             let s = edit.source
             name = s["name"] as? String ?? ""; icon = strOf(s["icon"]) ?? "sun"; days = Days.set(s["days"] as? String) ?? Days.all
             by = strOf(s["by"]).flatMap(Self.time); byWe = strOf(s["byWe"]).flatMap(Self.time)
-            from = by == nil ? nil : strOf(s["from"]).flatMap(Self.time); fromWe = from == nil ? nil : strOf(s["fromWe"]).flatMap(Self.time)
+            from = by == nil ? nil : strOf(s["from"]).flatMap(Self.time); fromWe = nil
+            if from != nil { byWe = nil }      // a window is the same on every day
             minutes = intOf(s["min"]).map(String.init) ?? ""; about = s["about"] as? String ?? ""
             if name.isEmpty { nameFocus = true }
         }
@@ -540,8 +543,7 @@ struct ChipSheet: View {
     /// a window's start is not before its end, on weekdays or on the weekend
     private var windowBad: Bool {
         guard let b = by, let f = from else { return false }
-        if f >= b { return true }
-        return (byWe != nil || fromWe != nil) && (fromWe ?? f) >= (byWe ?? b)
+        return f >= b
     }
 
     /// Any time (0), start by (1) or window (2). Going back to a kind brings back the times it had.
@@ -558,7 +560,7 @@ struct ChipSheet: View {
             by = end
             let kept = keptFrom.flatMap { $0 < end ? $0 : nil }
             from = from ?? kept ?? DayClock.date(max(0, DayClock.minutes(end) - 180))
-            if byWe != nil, fromWe == nil { fromWe = from }
+            byWe = nil; fromWe = nil      // one window for all days
         }
     }
 
@@ -613,15 +615,11 @@ struct ChipSheet: View {
         let d = Days.code(days)
         let ab = about.trimmingCharacters(in: .whitespacesAndNewlines)
         let byS = by.map(Self.hm), weS = byWe.map(Self.hm)
-        let we: String? = byS != nil && Days.hasWeekend(d) && weS != nil && weS != byS ? weS : nil
-        // a window: its start, and a weekend start if different; each day's start has to come before that day's end
+        // a window: its start. It is the same on every day, so it has no weekend times; its start has to come before its end
         let fromS: String? = byS == nil ? nil : from.map(Self.hm)
-        let fweS = fromWe.map(Self.hm)
-        let fromWeS: String? = fromS != nil && Days.hasWeekend(d) && fweS != nil && fweS != fromS ? fweS : nil
-        if let fromS, let byS {
-            let weekdayBad = fromS >= byS, weekendBad = Days.hasWeekend(d) && (fromWeS ?? fromS) >= (we ?? byS)
-            if weekdayBad || weekendBad { badWindow = true; return }
-        }
+        let we: String? = fromS == nil && byS != nil && Days.hasWeekend(d) && weS != nil && weS != byS ? weS : nil
+        let fromWeS: String? = nil
+        if let fromS, let byS, fromS >= byS { badWindow = true; return }
         badWindow = false
         let mn = max(0, min(240, Int(minutes) ?? 0))
         // every field, null when unset (what the web writes when it saves a library habit)
