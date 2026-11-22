@@ -60,8 +60,34 @@ enum Rules {
     static func baseBy(_ k: String, _ c: Commitment) -> String? {
         guard let by = c.by else { return nil }
         let d = weekday(localDate(k, "12:00")!)
+        if let t = c.byDays?[d] { return t }      // that day's own start-by
         if (d == 0 || d == 6), let we = c.byWe { return we }
         return by
+    }
+
+    /// A start-by set per day, as it is stored: `by` is the time most of the days share (the earliest day's on a tie) and
+    /// `byDays` holds only the days that differ. nil with no days.
+    static func splitByDays(_ times: [Int: String]) -> (by: String, byDays: [String: String])? {
+        guard !times.isEmpty else { return nil }
+        var count: [String: Int] = [:], first: [String: Int] = [:]
+        for d in times.keys.sorted() { let t = times[d]!; count[t, default: 0] += 1; if first[t] == nil { first[t] = d } }
+        let base = count.keys.max { (count[$0]!, -first[$0]!) < (count[$1]!, -first[$1]!) }!
+        return (base, times.reduce(into: [String: String]()) { o, kv in if kv.value != base { o[String(kv.key)] = kv.value } })
+    }
+
+    /// "Start by 10:00 pm", or by day: "Start by 6:30 am weekdays, 8:00 am Sat" (only the days the habit runs)
+    static func byLabel(_ c: Commitment) -> String {
+        guard let by = c.by else { return "" }
+        var groups: [(t: String, days: Set<Int>)] = []
+        for d in (Days.set(c.days) ?? Days.all).sorted() {
+            let t = c.byDays?[d] ?? ((d == 0 || d == 6) ? c.byWe : nil) ?? by
+            if let i = groups.firstIndex(where: { $0.t == t }) { groups[i].days.insert(d) } else { groups.append((t, [d])) }
+        }
+        guard groups.count > 1 else { return "Start by \(Fmt.clock(groups.first?.t ?? by))" }
+        return "Start by " + groups.map { g in
+            let l = Days.label(Days.code(g.days))
+            return "\(Fmt.clock(g.t)) \(l == "Weekdays" || l == "Weekends" ? l.lowercased() : l)"
+        }.joined(separator: ", ")
     }
 
     /// the start of the habit's time window on that day, nil when it has a plain start-by (or no time)

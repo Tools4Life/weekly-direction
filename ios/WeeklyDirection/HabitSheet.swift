@@ -73,8 +73,7 @@ struct HabitSheet: View {
                 let we = Days.hasWeekend(c.days) && (wf != from || wb != by) ? ", weekends \(Fmt.clock(wf)) to \(Fmt.clock(wb))" : ""
                 out.append(("clock", "Between \(Fmt.clock(from)) and \(Fmt.clock(by))\(we)"))
             } else {
-                let we = c.byWe.flatMap { $0 != by && Days.hasWeekend(c.days) ? ", weekends \(Fmt.clock($0))" : nil } ?? ""
-                out.append(("clock", "Start by \(Fmt.clock(by))\(we)"))
+                out.append(("clock", Rules.byLabel(c)))
             }
         }
         if let m = c.min { out.append(("timer", "\(m) minute timer")) }

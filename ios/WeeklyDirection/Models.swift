@@ -22,6 +22,9 @@ struct Commitment: Identifiable, Equatable {
     let from: String?
     /// the window's start on Saturday and Sunday, if different
     let fromWe: String?
+    /// a start-by that differs by day of the week (Eddie, Nov 22 2026): weekday (0 = Sunday) → "HH:mm" for the days whose
+    /// time is not `by`. A window has none: it is one time for all days.
+    let byDays: [Int: String]?
     /// nil = every day, "wd" = weekdays, "we" = weekends, or the chosen weekdays as digits ("01234" = Sunday to Thursday); see `Days`
     let days: String?
     /// minutes for a timed habit
@@ -40,6 +43,10 @@ struct Commitment: Identifiable, Equatable {
         // a window needs its end: a start alone means nothing
         from = by == nil ? nil : strOf(d["from"])
         fromWe = from == nil ? nil : strOf(d["fromWe"])
+        let per = (d["byDays"] as? [String: Any] ?? [:]).reduce(into: [Int: String]()) { o, kv in
+            if let i = Int(kv.key), (0...6).contains(i), let t = strOf(kv.value), Rules.localDate("2026-01-01", t) != nil { o[i] = t }
+        }
+        byDays = by == nil || from != nil || per.isEmpty ? nil : per
         days = Days.norm(d["days"] as? String)
         min = intOf(d["min"]).flatMap { $0 > 0 ? $0 : nil }
         about = strOf(d["about"])

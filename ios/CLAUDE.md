@@ -74,7 +74,8 @@ weekend start-by (`byWe`) applies on Saturday and Sunday and is kept only if the
 A habit with `from` ("HH:mm", optional `fromWe`) has a time window whose end is `by` (`byWe`): done any time that day up to the
 end counts (before the start too), and it is missed at the end with no grace; a timed habit only has to be started by then.
 Without `from`, `by` is a start-by with 2 h grace as before. `Rules.grace(k, c)` is the only place that decides which applies.
-A window cannot cross midnight. The focus is one or two words (`Rules.focusWords`). The editor sets the time with three kind
+A start-by can differ by day: `byDays` ({weekday digit: "HH:mm"}) holds the days that are not `by` (`Rules.splitByDays`, `Rules.byLabel`);
+the editor no longer writes `byWe`, but the rules still read it. A window cannot cross midnight. The focus is one or two words (`Rules.focusWords`). The editor sets the time with three kind
 buttons (Any time / Start by / Window) and, for a window, a draggable day bar (`DayRangeBar` in `HabitTime.swift`; Eddie's pick, Nov 22).
 
 ## App icon (Nov 14 2026)

@@ -279,6 +279,8 @@ struct PlanView: View {
             var src: [String: Any] = ["id": "bt", "name": "10 PM Bedtime", "icon": "bed", "days": "01234", "by": "22:00"]
             // `-MockWindow 1`: the same habit with a time window, 9 to 10 pm
             if UserDefaults.standard.bool(forKey: "MockWindow") { src["from"] = "21:00" }
+            // `-MockPerDay 1`: the same habit with a later start-by on Sunday
+            if UserDefaults.standard.bool(forKey: "MockPerDay") { src["byDays"] = ["0": "22:30"] }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { chipSheet = ChipEdit(mode: .tray, source: src) }
         }
     }
@@ -295,6 +297,8 @@ struct PlanView: View {
         if let by { o["by"] = by }
         if let by, let byWe, byWe != by, Days.hasWeekend(days) { o["byWe"] = byWe }
         // a time window: `from` is its start and `by` its end (weekend start only if different and the habit has a weekend day)
+        // a start-by per day: only the days that differ from `by` (a window has none)
+        if by != nil, strOf(c["from"]) == nil, let per = c["byDays"] as? [String: String], !per.isEmpty { o["byDays"] = per }
         if by != nil, let from = strOf(c["from"]) {
             o["from"] = from
             if let fromWe = strOf(c["fromWe"]), fromWe != from, Days.hasWeekend(days) { o["fromWe"] = fromWe }
@@ -347,7 +351,7 @@ struct PlanView: View {
     private func applyTray(_ id: String, _ fields: [String: Any]) {
         guard let i = tray.firstIndex(where: { $0["id"] as? String == id }) else { return }
         var rest = tray[i]
-        for k in ["by", "byWe", "from", "fromWe", "min", "about", "days"] { rest[k] = nil }
+        for k in ["by", "byWe", "byDays", "from", "fromWe", "min", "about", "days"] { rest[k] = nil }
         rest["name"] = fields["name"]; rest["icon"] = fields["icon"]
         rest.merge(Self.timing(fields)) { $1 }
         tray[i] = rest
@@ -417,6 +421,9 @@ struct ChipSheet: View {
     @State private var fromWe: Date?
     /// a window whose start is not before its end
     @State private var badWindow = false
+    /// a start-by with its own time on each day (Eddie, Nov 22 2026); `dayTimes` holds the days he has set, the rest use `by`
+    @State private var perDay = false
+    @State private var dayTimes: [Int: Date] = [:]
     /// the times the habit had before its kind was changed, so changing back brings them back
     @State private var keptBy: Date?
     @State private var keptFrom: Date?
@@ -457,8 +464,7 @@ struct ChipSheet: View {
                 .buttonStyle(.plain).padding(.top, 8)
                 // What kind of time the habit has (Eddie, Nov 22 2026, picked from three designs): none, a start-by (2 hours of
                 // grace after it), or a window drawn on the day (done any time up to its end, missed at its end).
-                let weekend = days.contains(0) || days.contains(6), kind = by == nil ? 0 : from == nil ? 1 : 2
-                let weekendOn = byWe != nil || fromWe != nil
+                let kind = by == nil ? 0 : from == nil ? 1 : 2
                 Eyebrow(text: "Time", color: Theme.mu, size: 12).padding(.top, 22)
                 HStack(spacing: 6) {
                     ForEach(Array(["Any time", "Start by", "Window"].enumerated()), id: \.offset) { i, t in
@@ -473,19 +479,28 @@ struct ChipSheet: View {
                 }
                 .buttonStyle(.plain).padding(.top, 8)
                 if let b = by {
-                    timeBlock(start: from.map { f in Binding(get: { f }, set: { from = $0 }) }, end: Binding(get: { b }, set: { by = $0 })).padding(.top, 14)
-                    // a window is one time for every day the habit runs (Eddie, Nov 22 2026: "lock in one time for all days");
-                    // only a start-by can differ on Saturday and Sunday
-                    if weekend, kind == 1 {
-                        Toggle(isOn: Binding(get: { weekendOn }, set: { on in byWe = on ? b : nil; fromWe = nil })) {
-                            Text("Different on weekends").font(Theme.ui(16)).foregroundStyle(Theme.tx)
+                    // A window is one time for every day the habit runs (Eddie, Nov 22 2026: "lock in one time for all days").
+                    // A start-by can have its own time on each day it runs. The switch sits above the times so it never moves.
+                    if kind == 1, days.count > 1 {
+                        Toggle(isOn: Binding(get: { perDay }, set: { on in perDay = on; if !on { dayTimes = [:] } })) {
+                            Text("A different time each day").font(Theme.ui(16)).foregroundStyle(Theme.tx)
                         }
-                        .tint(Theme.ac).padding(.top, 14)
-                        if weekendOn {
-                            Eyebrow(text: "Weekends", color: Theme.mu, size: 12).padding(.top, 14)
-                            timeBlock(start: from.map { f in Binding(get: { fromWe ?? f }, set: { fromWe = $0 }) },
-                                      end: Binding(get: { byWe ?? b }, set: { byWe = $0 })).padding(.top, 8)
+                        .tint(Theme.ac).padding(.top, 14).accessibilityIdentifier("perDay")
+                    }
+                    if kind == 1, perDay, days.count > 1 {
+                        VStack(spacing: 8) {
+                            ForEach(days.sorted(), id: \.self) { d in
+                                HStack(spacing: 10) {
+                                    Text(Self.dayNames[d]).font(Theme.ui(16)).foregroundStyle(Theme.tx)
+                                    Spacer(minLength: 0)
+                                    DatePicker("", selection: Binding(get: { dayTimes[d] ?? b }, set: { dayTimes[d] = $0 }), displayedComponents: .hourAndMinute)
+                                        .labelsHidden().tint(Theme.ac)
+                                }
+                            }
                         }
+                        .padding(.top, 12)
+                    } else {
+                        timeBlock(start: from.map { f in Binding(get: { f }, set: { from = $0 }) }, end: Binding(get: { b }, set: { by = $0 })).padding(.top, 14)
                     }
                     if badWindow || windowBad {
                         Text("The window has to start before it ends.").font(Theme.ui(14)).foregroundStyle(Theme.danger).fullWidth().padding(.top, 10)
@@ -524,6 +539,16 @@ struct ChipSheet: View {
             by = strOf(s["by"]).flatMap(Self.time); byWe = strOf(s["byWe"]).flatMap(Self.time)
             from = by == nil ? nil : strOf(s["from"]).flatMap(Self.time); fromWe = nil
             if from != nil { byWe = nil }      // a window is the same on every day
+            // a start-by per day; an older habit's weekend time becomes Saturday's and Sunday's
+            if from == nil, by != nil {
+                for (k, v) in s["byDays"] as? [String: Any] ?? [:] { if let d = Int(k), (0...6).contains(d), let t = strOf(v).flatMap(Self.time) { dayTimes[d] = t } }
+                if let we = byWe { for d in [0, 6] where dayTimes[d] == nil { dayTimes[d] = we } }
+                // a habit on one day only has one time: that day's
+                if days.count == 1, let d = days.first, let t = dayTimes[d] { by = t; dayTimes = [:] }
+                dayTimes = dayTimes.filter { $0.value != by && days.contains($0.key) }
+                perDay = !dayTimes.isEmpty
+            }
+            byWe = nil
             minutes = intOf(s["min"]).map(String.init) ?? ""; about = s["about"] as? String ?? ""
             if name.isEmpty { nameFocus = true }
         }
@@ -552,7 +577,7 @@ struct ChipSheet: View {
         if let b = by { keptBy = b }
         if let f = from { keptFrom = f }
         switch k {
-        case 0: by = nil; from = nil; byWe = nil; fromWe = nil
+        case 0: by = nil; from = nil; byWe = nil; fromWe = nil; perDay = false; dayTimes = [:]
         case 1: by = by ?? keptBy ?? Self.time("07:00"); from = nil; fromWe = nil
         default:
             var end = by ?? keptBy ?? Self.time("08:30")!
@@ -560,7 +585,7 @@ struct ChipSheet: View {
             by = end
             let kept = keptFrom.flatMap { $0 < end ? $0 : nil }
             from = from ?? kept ?? DayClock.date(max(0, DayClock.minutes(end) - 180))
-            byWe = nil; fromWe = nil      // one window for all days
+            byWe = nil; fromWe = nil; perDay = false; dayTimes = [:]      // one window for all days
         }
     }
 
@@ -614,17 +639,22 @@ struct ChipSheet: View {
         guard !nm.isEmpty else { needName = true; nameFocus = true; return }
         let d = Days.code(days)
         let ab = about.trimmingCharacters(in: .whitespacesAndNewlines)
-        let byS = by.map(Self.hm), weS = byWe.map(Self.hm)
+        var byS = by.map(Self.hm)
         // a window: its start. It is the same on every day, so it has no weekend times; its start has to come before its end
         let fromS: String? = byS == nil ? nil : from.map(Self.hm)
-        let we: String? = fromS == nil && byS != nil && Days.hasWeekend(d) && weS != nil && weS != byS ? weS : nil
-        let fromWeS: String? = nil
+        let we: String? = nil, fromWeS: String? = nil
+        // a start-by per day: `by` is the time most days share, `byDays` the days that differ (only days the habit runs)
+        var perS: [String: String]?
+        if fromS == nil, let b = by, perDay, days.count > 1,
+           let sp = Rules.splitByDays(Dictionary(uniqueKeysWithValues: days.map { ($0, Self.hm(dayTimes[$0] ?? b)) })) {
+            byS = sp.by; perS = sp.byDays.isEmpty ? nil : sp.byDays
+        }
         if let fromS, let byS, fromS >= byS { badWindow = true; return }
         badWindow = false
         let mn = max(0, min(240, Int(minutes) ?? 0))
         // every field, null when unset (what the web writes when it saves a library habit)
         let full: [String: Any] = ["name": nm, "icon": icon, "by": byS ?? NSNull() as Any, "byWe": we ?? NSNull() as Any,
-                                   "from": fromS ?? NSNull() as Any, "fromWe": fromWeS ?? NSNull() as Any,
+                                   "from": fromS ?? NSNull() as Any, "fromWe": fromWeS ?? NSNull() as Any, "byDays": perS ?? NSNull() as Any,
                                    "min": mn > 0 ? mn as Any : NSNull(), "about": ab.isEmpty ? NSNull() as Any : ab, "days": d ?? NSNull() as Any]
         switch a {
         case "tray":

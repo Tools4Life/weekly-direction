@@ -288,4 +288,27 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(DayClock.length(DayClock.date(330), DayClock.date(375)), "45 min")
         XCTAssertEqual(DayClock.length(DayClock.date(510), DayClock.date(330)), "")
     }
+
+    /// a start-by can have its own time on each day (Eddie, Nov 22 2026)
+    func testStartByPerDay() {
+        // Sun Nov 8 … Sat Nov 14 2026
+        let c = Commitment(["id": "pd", "name": "Bedtime", "days": "01234", "by": "22:00", "byDays": ["0": "22:30", "4": "21:00", "9": "01:00", "2": "x"]])!
+        XCTAssertEqual(c.byDays, [0: "22:30", 4: "21:00"])                                   // bad keys and times are dropped
+        XCTAssertEqual(["2026-11-08", "2026-11-09", "2026-11-12"].map { Rules.baseBy($0, c) }, ["22:30", "22:00", "21:00"])
+        XCTAssertEqual(Rules.state(w, "2026-11-12", c, now: Rules.localDate("2026-11-12", "21:01")!), .grace)   // Thursday's own time, with grace
+        XCTAssertEqual(Rules.byLabel(c), "Start by 10:30 pm Sun, 10:00 pm Mon–Wed, 9:00 pm Thu")
+        XCTAssertEqual(Rules.byLabel(habit("wr")), "Start by 7:30 am")
+        // an older weekend time still reads, and is labelled by day
+        XCTAssertEqual(Rules.byLabel(habit("md")), "Start by 8:00 am weekends, 6:30 am weekdays")
+        // stored as the commonest time plus the days that differ
+        let sp = Rules.splitByDays([0: "22:30", 1: "22:00", 2: "22:00", 3: "22:00", 4: "21:00"])!
+        XCTAssertEqual(sp.by, "22:00"); XCTAssertEqual(sp.byDays, ["0": "22:30", "4": "21:00"])
+        let tie = Rules.splitByDays([1: "06:00", 3: "07:00"])!
+        XCTAssertEqual(tie.by, "06:00"); XCTAssertEqual(tie.byDays, ["3": "07:00"])
+        XCTAssertNil(Rules.splitByDays([:]))
+        // a window never has per-day times
+        XCTAssertNil(Commitment(["id": "x", "name": "X", "by": "08:30", "from": "05:30", "byDays": ["1": "07:00"]])!.byDays)
+        XCTAssertNil(PlanView.timing(["by": "08:30", "from": "05:30", "byDays": ["1": "07:00"]])["byDays"])
+        XCTAssertEqual(PlanView.timing(["by": "22:00", "byDays": ["0": "22:30"]])["byDays"] as? [String: String], ["0": "22:30"])
+    }
 }
