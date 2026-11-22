@@ -83,6 +83,8 @@ Three appearances in `AppIcon.appiconset`: `AppIcon-Light.png` (default), `AppIc
 `swift scripts/icon.swift WeeklyDirection/Assets.xcassets/AppIcon.appiconset` redraws the light and tinted ones.
 
 ## Known pitfalls
+- Never delete this app's DerivedData folder while Xcode is open: Xcode keeps its index files, the folder is left half-removed
+  and the next archive fails with "Could not resolve package dependencies" (Nov 22 2026). Quit Xcode first, or leave it.
 - A failing XCTest assertion hangs (XCTest stalls collecting the failure's call stack) instead of printing. `scripts/test.sh`
   caps each test at 60 s; a test that "exceeded execution time allowance" is a failed assertion: print the actual values.
 - Opening Plan must not write a draft: field `onChange` handlers fire while the form loads (`ready` flag in PlanView).
