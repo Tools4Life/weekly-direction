@@ -417,6 +417,9 @@ struct ChipSheet: View {
     @State private var fromWe: Date?
     /// a window whose start is not before its end
     @State private var badWindow = false
+    /// the times the habit had before its kind was changed, so changing back brings them back
+    @State private var keptBy: Date?
+    @State private var keptFrom: Date?
     @State private var minutes = ""
     @State private var about = ""
     @State private var needName = false
@@ -452,29 +455,38 @@ struct ChipSheet: View {
                     }
                 }
                 .buttonStyle(.plain).padding(.top, 8)
-                // A plain start-by (2 hours of grace after it), or a window: done any time up to its end, missed at its end
-                // (Eddie, Nov 21 2026: "between 5:30 and 8:30" instead of "by 8:30").
-                let weekend = days.contains(0) || days.contains(6)
-                if by != nil, from != nil {
-                    timeRow("Between", $from).padding(.top, 20)
-                    timeRow("And", $by).padding(.top, 10)
-                    if weekend {
-                        timeRow("Weekends between", $fromWe).padding(.top, 10)
-                        timeRow("Weekends and", $byWe).padding(.top, 10)
-                    }
-                    Text(badWindow ? "The window has to start before it ends." : "Done any time up to the end counts. After it, it’s missed: a window has no grace.")
-                        .font(Theme.ui(14)).foregroundStyle(badWindow ? Theme.danger : Theme.mu).fullWidth().padding(.top, 8)
-                } else {
-                    timeRow("Start by", $by).padding(.top, 20)
-                    if weekend { timeRow("Weekends", $byWe).padding(.top, 10) }
-                    if by != nil {
-                        HStack {
-                            Text("Or a window").caps(16).foregroundStyle(Theme.tx)
-                            Spacer()
-                            Button("Set a start") { from = by.map { $0.addingTimeInterval(-3600) } }.font(Theme.ui(15)).foregroundStyle(Theme.ac)
-                                .accessibilityIdentifier("setWindow")
+                // What kind of time the habit has (Eddie, Nov 22 2026, picked from three designs): none, a start-by (2 hours of
+                // grace after it), or a window drawn on the day (done any time up to its end, missed at its end).
+                let weekend = days.contains(0) || days.contains(6), kind = by == nil ? 0 : from == nil ? 1 : 2
+                let weekendOn = byWe != nil || fromWe != nil
+                Eyebrow(text: "Time", color: Theme.mu, size: 12).padding(.top, 22)
+                HStack(spacing: 6) {
+                    ForEach(Array(["Any time", "Start by", "Window"].enumerated()), id: \.offset) { i, t in
+                        Button { Haptic.tick(); setKind(i) } label: {
+                            Text(t).font(Theme.ui(15)).foregroundStyle(kind == i ? Theme.onAc : Theme.mu)
+                                .frame(maxWidth: .infinity).frame(height: 40)
+                                .background(kind == i ? Theme.ac : Color.clear, in: RoundedRectangle(cornerRadius: Theme.r(12), style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: Theme.r(12), style: .continuous).stroke(kind == i ? Color.clear : Theme.line, lineWidth: 1))
                         }
-                        .frame(minHeight: 36).padding(.top, 10)
+                        .accessibilityIdentifier("timeKind\(i)").accessibilityAddTraits(kind == i ? .isSelected : [])
+                    }
+                }
+                .buttonStyle(.plain).padding(.top, 8)
+                if let b = by {
+                    timeBlock(start: from.map { f in Binding(get: { f }, set: { from = $0 }) }, end: Binding(get: { b }, set: { by = $0 })).padding(.top, 14)
+                    if weekend {
+                        Toggle(isOn: Binding(get: { weekendOn }, set: { on in byWe = on ? b : nil; fromWe = on ? from : nil })) {
+                            Text("Different on weekends").font(Theme.ui(16)).foregroundStyle(Theme.tx)
+                        }
+                        .tint(Theme.ac).padding(.top, 14)
+                        if weekendOn {
+                            Eyebrow(text: "Weekends", color: Theme.mu, size: 12).padding(.top, 14)
+                            timeBlock(start: from.map { f in Binding(get: { fromWe ?? f }, set: { fromWe = $0 }) },
+                                      end: Binding(get: { byWe ?? b }, set: { byWe = $0 })).padding(.top, 8)
+                        }
+                    }
+                    if badWindow || windowBad {
+                        Text("The window has to start before it ends.").font(Theme.ui(14)).foregroundStyle(Theme.danger).fullWidth().padding(.top, 10)
                     }
                 }
                 HStack {
@@ -525,18 +537,51 @@ struct ChipSheet: View {
         return String(format: "%02d:%02d", c.hour!, c.minute!)
     }
 
-    private func timeRow(_ label: String, _ t: Binding<Date?>) -> some View {
-        HStack {
-            Text(label).caps(16).foregroundStyle(Theme.tx)
-            Spacer()
-            if let v = t.wrappedValue {
-                DatePicker("", selection: Binding(get: { v }, set: { t.wrappedValue = $0 }), displayedComponents: .hourAndMinute).labelsHidden().tint(Theme.ac)
-                Button { t.wrappedValue = nil } label: { Image(systemName: "xmark.circle").foregroundStyle(Theme.mu) }.buttonStyle(.plain).accessibilityLabel("Clear \(label)")
-            } else {
-                Button("Set a time") { t.wrappedValue = Self.time("07:00") }.font(Theme.ui(15)).foregroundStyle(Theme.ac)
+    /// a window's start is not before its end, on weekdays or on the weekend
+    private var windowBad: Bool {
+        guard let b = by, let f = from else { return false }
+        if f >= b { return true }
+        return (byWe != nil || fromWe != nil) && (fromWe ?? f) >= (byWe ?? b)
+    }
+
+    /// Any time (0), start by (1) or window (2). Going back to a kind brings back the times it had.
+    private func setKind(_ k: Int) {
+        badWindow = false
+        if let b = by { keptBy = b }
+        if let f = from { keptFrom = f }
+        switch k {
+        case 0: by = nil; from = nil; byWe = nil; fromWe = nil
+        case 1: by = by ?? keptBy ?? Self.time("07:00"); from = nil; fromWe = nil
+        default:
+            var end = by ?? keptBy ?? Self.time("08:30")!
+            if DayClock.minutes(end) < 15 { end = Self.time("08:30")! }
+            by = end
+            let kept = keptFrom.flatMap { $0 < end ? $0 : nil }
+            from = from ?? kept ?? DayClock.date(max(0, DayClock.minutes(end) - 180))
+            if byWe != nil, fromWe == nil { fromWe = from }
+        }
+    }
+
+    /// one time ("Start by 10:00 PM"), or a window: the day bar with its two times and its length
+    @ViewBuilder private func timeBlock(start: Binding<Date>?, end: Binding<Date>) -> some View {
+        if let start {
+            VStack(alignment: .leading, spacing: 12) {
+                DayRangeBar(from: start, to: end)
+                HStack(spacing: 10) {
+                    DatePicker("", selection: start, displayedComponents: .hourAndMinute).labelsHidden().tint(Theme.ac)
+                    Text("to").font(Theme.ui(16)).foregroundStyle(Theme.tx)
+                    DatePicker("", selection: end, displayedComponents: .hourAndMinute).labelsHidden().tint(Theme.ac)
+                    Spacer(minLength: 0)
+                    Text(DayClock.length(start.wrappedValue, end.wrappedValue)).font(Theme.ui(14)).foregroundStyle(Theme.mu)
+                }
+            }
+        } else {
+            HStack(spacing: 10) {
+                Text("Start by").font(Theme.ui(16)).foregroundStyle(Theme.tx)
+                DatePicker("", selection: end, displayedComponents: .hourAndMinute).labelsHidden().tint(Theme.ac)
+                Spacer(minLength: 0)
             }
         }
-        .frame(minHeight: 36)
     }
 
     @ViewBuilder private var actions: some View {

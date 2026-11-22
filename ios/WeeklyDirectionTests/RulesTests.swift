@@ -275,4 +275,17 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(t["from"] as? String, "05:30"); XCTAssertNil(t["fromWe"]); XCTAssertEqual(t["byWe"] as? String, "10:00")
         XCTAssertNil(PlanView.timing(["from": "05:30"])["from"])
     }
+
+    /// the day bar: a dragged position becomes a quarter-hour, and the window's length reads plainly
+    func testDayBar() {
+        XCTAssertEqual(DayClock.snap(0, width: 240), 0); XCTAssertEqual(DayClock.snap(55, width: 240), 330)      // 5:30
+        XCTAssertEqual(DayClock.snap(57, width: 240), 345); XCTAssertEqual(DayClock.snap(999, width: 240), 1425) // never past 11:45 pm
+        XCTAssertEqual(DayClock.snap(-5, width: 240), 0); XCTAssertEqual(DayClock.snap(10, width: 0), 0)
+        XCTAssertEqual(DayClock.minutes(DayClock.date(330)), 330)
+        XCTAssertEqual(DayClock.length(DayClock.date(330), DayClock.date(510)), "3 hours")
+        XCTAssertEqual(DayClock.length(DayClock.date(330), DayClock.date(390)), "1 hour")
+        XCTAssertEqual(DayClock.length(DayClock.date(330), DayClock.date(480)), "2 h 30 min")
+        XCTAssertEqual(DayClock.length(DayClock.date(330), DayClock.date(375)), "45 min")
+        XCTAssertEqual(DayClock.length(DayClock.date(510), DayClock.date(330)), "")
+    }
 }
