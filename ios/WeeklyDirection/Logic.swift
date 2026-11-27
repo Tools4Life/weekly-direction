@@ -397,6 +397,28 @@ enum Journal {
         raw.map { $0.trimmingCharacters(in: ws) }.filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
+    /// Text as paragraphs for reading. Blank lines are kept as his breaks; a paragraph of more than 90 words (a dictated
+    /// vision that came back as one block: Eddie, Nov 27 2026, "a word salad, no paragraphs") is broken at sentence ends
+    /// into pieces of about 60 words. Only white space changes, never a word.
+    static func paragraphs(_ text: String) -> [String] {
+        func n(_ s: String) -> Int { s.split(whereSeparator: { $0.isWhitespace }).count }
+        var out: [String] = []
+        for p in text.components(separatedBy: "\n\n").map({ $0.trimmingCharacters(in: ws) }) where !p.isEmpty {
+            guard n(p) > 90 else { out.append(p); continue }
+            // a sentence ends at . ! or ? (and any closing quote) followed by a space
+            let marked = p.replacingOccurrences(of: "([.!?][\"’”)]*)\\s+", with: "$1\u{1}", options: .regularExpression)
+            var parts: [String] = [], cur = "", count = 0
+            for s in marked.components(separatedBy: "\u{1}") where !s.isEmpty {
+                cur += (cur.isEmpty ? "" : " ") + s; count += n(s)
+                if count >= 60 { parts.append(cur); cur = ""; count = 0 }
+            }
+            // a short tail joins the piece before it instead of standing alone
+            if !cur.isEmpty { if count < 20, let last = parts.popLast() { parts.append(last + " " + cur) } else { parts.append(cur) } }
+            out += parts
+        }
+        return out
+    }
+
     /// vcAppend: the new liveRefl with a stamped entry added at the end (nil when there is nothing to add)
     static func appended(_ live: String, at: Date, text: String) -> String? {
         let t = clean(text)

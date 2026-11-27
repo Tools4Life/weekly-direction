@@ -311,4 +311,24 @@ final class RulesTests: XCTestCase {
         XCTAssertNil(PlanView.timing(["by": "08:30", "from": "05:30", "byDays": ["1": "07:00"]])["byDays"])
         XCTAssertEqual(PlanView.timing(["by": "22:00", "byDays": ["0": "22:30"]])["byDays"] as? [String: String], ["0": "22:30"])
     }
+
+    /// a vision that comes back as one block is read in paragraphs; only white space changes
+    func testLongBlockBecomesParagraphs() {
+        let sentence = "I think every moment that I show up matters to God."      // 11 words
+        let block = Array(repeating: sentence, count: 20).joined(separator: " ")  // 220 words, no breaks
+        let ps = Journal.paragraphs(block)
+        XCTAssertEqual(ps.map { $0.split(separator: " ").count }, [66, 66, 66, 22]) // six sentences each; the tail is long enough to stand
+        // a tail under 20 words joins the piece before it
+        let nineteen = Array(repeating: sentence, count: 19).joined(separator: " ")
+        XCTAssertEqual(Journal.paragraphs(nineteen).map { $0.split(separator: " ").count }, [66, 66, 77])
+        XCTAssertEqual(ps.joined(separator: " "), block)                           // not a word changed
+        XCTAssertTrue(ps.allSatisfy { $0.hasSuffix(".") })
+        // his own breaks are kept, and a short note is left alone
+        XCTAssertEqual(Journal.paragraphs("One.\n\nTwo.  \n\n\n\nThree."), ["One.", "Two.", "Three."])
+        XCTAssertEqual(Journal.paragraphs(sentence), [sentence])
+        XCTAssertEqual(Journal.paragraphs("  "), [])
+        // a long block with no sentence ends cannot be broken, so it stays whole
+        let run = Array(repeating: "word", count: 120).joined(separator: " ")
+        XCTAssertEqual(Journal.paragraphs(run), [run])
+    }
 }

@@ -170,9 +170,10 @@ struct PlanView: View {
 
     /// spoken plan: tidied, then added under what the vision already says
     private func spoken(_ raw: String) async -> String? {
-        let tidy = await Tidy.clean(store, raw, mode: "vision")
-        let text = tidy ?? raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let tidy { Spoken.shared.add(Spoken.planKey(replan), raw: raw, clean: tidy, mock: store.isMock) }
+        // the vision is read in paragraphs: a clean-up (or his words as spoken) that comes back as one block is broken up
+        let tidy = (await Tidy.clean(store, raw, mode: "vision")).map { Journal.paragraphs($0).joined(separator: "\n\n") }
+        let text = tidy ?? Journal.paragraphs(raw).joined(separator: "\n\n")
+        if let tidy { Spoken.shared.add(Spoken.planKey(replan), raw: Journal.paragraphs(raw).joined(separator: "\n\n"), clean: tidy, mock: store.isMock) }
         let cur = thoughts.trimmingCharacters(in: .whitespacesAndNewlines)
         thoughts = cur.isEmpty ? text : cur + "\n\n" + text
         saveDraft()

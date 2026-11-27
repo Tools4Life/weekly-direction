@@ -62,6 +62,12 @@ struct SettingsView: View {
         }
         .onDisappear(perform: commit)
         .onChange(of: focus) { old, _ in if old != nil { commit() } }
+        // The wean's numbers are saved as they are typed, so Today and the steps under them follow at once (Eddie, Nov 27
+        // 2026: it only changed after leaving the field, and the number pad has no key that leaves it).
+        .onChange(of: cafStart) { _, _ in typedCaf() }
+        .onChange(of: cafStep) { _, _ in typedCaf() }
+        .onChange(of: cafDays) { _, _ in typedCaf() }
+        .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { focus = nil }.foregroundStyle(Theme.ac) } }
         .sheet(item: $exportURL) { url in ShareSheet(items: [url]) }
         .confirmationDialog("Sign out on this device?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) { router.cover = nil; store.signOut() }
@@ -305,6 +311,16 @@ struct SettingsView: View {
             }
         }
         .tint(Theme.ac).padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: 54)
+    }
+
+    /// A wean number being typed: saved once it is a whole number at or above its minimum and different from what is
+    /// stored. An empty or half-typed field writes nothing; `commit` settles it when the field is left.
+    private func typedCaf() {
+        guard loaded, let key = focus, key.hasPrefix("caf") else { return }
+        let s = store.settings
+        for (k, text, low, cur) in [("cafStart", cafStart, 0, s.cafStart), ("cafStep", cafStep, 1, s.cafStep), ("cafDays", cafDays, 1, s.cafDays)] where k == key {
+            if let v = Int(text.trimmingCharacters(in: .whitespaces)), v >= low, v != cur { store.setSettings([k: v]) }
+        }
     }
 
     /// fields save when you leave them (web: onchange); each writes only its own setting, and only when it changed

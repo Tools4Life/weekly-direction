@@ -76,7 +76,7 @@ struct VisionView: View {
         if log { strip(w).padding(.top, 22) }
         Rectangle().fill(Theme.line).frame(width: 44, height: 1).padding(.vertical, 30)
         if log { Eyebrow(text: "Vision", color: Theme.mu, size: 12).padding(.bottom, 12) }
-        let paras = w.planThoughts.components(separatedBy: "\n\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        let paras = Journal.paragraphs(w.planThoughts)
         if paras.isEmpty {
             Text(log ? "No vision written." : "No vision written for this week. Add one with Edit this week.")
                 .font(Theme.serifItalic(17)).foregroundStyle(Theme.mu2)
