@@ -17,6 +17,8 @@ struct WeekPage: View {
     @State private var confirmDelete = false
     @State private var editing: EditRef?
     @State private var vision = false
+    /// the question being answered from this page
+    @State private var answering: QPick?
 
     struct EditRef: Identifiable { let id: Int }
 
@@ -82,6 +84,10 @@ struct WeekPage: View {
         }
         .modifier(EntryMenu(onEdit: { i in editing = EditRef(id: i) }))
         .fullScreenCover(item: $editing) { e in EntryEditor(entry: e.id).environmentObject(store).environmentObject(router) }
+        .sheet(item: $answering) { p in
+            AnswerSheet(weekId: weekId, q: p.q).environmentObject(store).environmentObject(recorder)
+                .presentationDragIndicator(.visible).presentationCornerRadius(28).presentationBackground(Theme.bg)
+        }
         .fullScreenCover(isPresented: $vision) { VisionView(weekId: weekId, log: true).environmentObject(store).environmentObject(router).environmentObject(recorder) }
     }
 
@@ -150,8 +156,12 @@ struct WeekPage: View {
                 .padding(.top, 14)
             }
         }
-        // a closed week's questions with what he answered (the open week's are on This Week)
-        if !active, w.qs != nil { WeekQuestions(week: w, full: true).padding(.top, 34) }
+        // the week's questions with what he answered: the answers are read here, This Week only shows which are open.
+        // In the open week a question can be answered or added to from here too.
+        if w.qs != nil {
+            if active { WeekQuestions(week: w, full: true) { answering = QPick(q: $0) }.padding(.top, 34) }
+            else { WeekQuestions(week: w, full: true).padding(.top, 34) }
+        }
         if ents.isEmpty && qa.isEmpty {
             Text(active ? "Nothing yet this week." : "Nothing written this week.").font(Theme.jitalic(17)).foregroundStyle(Theme.mu2).padding(.top, 30)
         }

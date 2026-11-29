@@ -6,7 +6,8 @@ import SwiftUI
 /// prompts and the Growth ratings (better / same / worse), which are no longer asked for or shown.
 struct WeekQuestions: View {
     let week: Week
-    /// the whole answer (the review, a past week) instead of its first lines (This Week)
+    /// the whole answer under each question (the journal, the review, a past week). Without it only whether it is
+    /// answered: This Week is where the questions are kept in sight, the answers are read in the journal (Eddie, Nov 29 2026)
     var full = false
     /// nil: only to read
     var onTap: ((String) -> Void)?
@@ -32,9 +33,13 @@ struct WeekQuestions: View {
             Text(q).font(Theme.serif(17)).lineSpacing(4).foregroundStyle(Theme.tx).multilineTextAlignment(.leading)
             if a.isEmpty {
                 Eyebrow(text: week.isActive ? "Not answered yet" : "Not answered", color: week.isActive ? Theme.ac : Theme.mu2, size: 11)
+            } else if full {
+                Text(a).font(Theme.serif(17)).lineSpacing(6).foregroundStyle(Theme.tx).multilineTextAlignment(.leading)
             } else {
-                Text(a).font(Theme.serif(full ? 17 : 15)).lineSpacing(full ? 6 : 4).foregroundStyle(full ? Theme.tx : Theme.mu)
-                    .lineLimit(full ? nil : 2).multilineTextAlignment(.leading)
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.mu2)
+                    Eyebrow(text: "Answered", color: Theme.mu2, size: 11)
+                }
             }
         }
         .fullWidth().padding(.horizontal, 16).padding(.vertical, 14).card(16)

@@ -6,6 +6,7 @@ import SwiftUI
 struct CloseSheet: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var router: Router
+    @EnvironmentObject var recorder: Recorder
     let weekId: String
     /// the reflection spoken or typed on this page
     @State private var review = ""
@@ -115,7 +116,7 @@ struct CloseSheet: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { if store.week(weekId) != nil { footer } }
         .background(Theme.bg)
         .sheet(item: $answering) { p in
-            AnswerSheet(weekId: weekId, q: p.q).environmentObject(store)
+            AnswerSheet(weekId: weekId, q: p.q).environmentObject(store).environmentObject(recorder)
                 .presentationDragIndicator(.visible).presentationCornerRadius(28).presentationBackground(Theme.bg)
         }
     }
