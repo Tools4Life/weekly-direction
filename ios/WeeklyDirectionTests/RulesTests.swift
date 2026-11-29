@@ -149,13 +149,13 @@ final class RulesTests: XCTestCase {
     }
 
     func testHabitPickerOrder() {
-        // last week's habits first, in last week's order; the rest by name
+        // last week's habits first, in last week's order; then all of them by name
         let last = store.weeks.filter { !$0.isActive }.max { $0.sealedAtMs < $1.sealedAtMs }
         let o = Logic.libraryOrder(store.library, last: last)
-        XCTAssertEqual(o.last.count + o.rest.count, store.library.count)
+        XCTAssertEqual(o.all.count, store.library.count)
         // matched by its library id even though the week's copy is spelled differently
         XCTAssertEqual(o.last.map(\.id), ["c0"])
-        XCTAssertEqual(o.rest.map(\.name), o.rest.map(\.name).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending })
+        XCTAssertEqual(o.all.map(\.name), o.all.map(\.name).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending })
         XCTAssertTrue(Logic.libraryOrder(store.library, last: nil).last.isEmpty)
     }
 

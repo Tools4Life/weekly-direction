@@ -303,12 +303,13 @@ enum Logic {
         return (ws.count, rows)
     }
 
-    /// the habit library for the picker: the habits last week had (in last week's order), then the rest by name
-    static func libraryOrder(_ lib: [Chip], last: Week?) -> (last: [Chip], rest: [Chip]) {
+    /// the habit library for the picker: the habits last week had (in last week's order), then all of them by name
+    /// (Eddie, Nov 29 2026: "All", not "The rest"; so last week's habits are in both lists)
+    static func libraryOrder(_ lib: [Chip], last: Week?) -> (last: [Chip], all: [Chip]) {
         let had = last?.commitments ?? []
         func pos(_ c: Chip) -> Int? { had.firstIndex { $0.chipId == c.id || $0.name == c.name } }
         let a = lib.filter { pos($0) != nil }.sorted { pos($0)! < pos($1)! }
-        let b = lib.filter { pos($0) == nil }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        let b = lib.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         return (a, b)
     }
 

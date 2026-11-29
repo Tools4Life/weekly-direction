@@ -710,7 +710,7 @@ struct ChipSheet: View {
 
 /// The habit library as a list (Eddie, Nov 29 2026; it was a cloud of chips of uneven widths). One row per habit: icon,
 /// name, its days and time. Tapping a row adds it to the week, or takes it out again; the pencil edits the library habit.
-/// Last week's habits come first, then the rest by name; the search box narrows the list.
+/// Last week's habits come first, then all habits by name; the search box narrows the list.
 struct HabitPicker: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
@@ -731,7 +731,7 @@ struct HabitPicker: View {
         let lists = Logic.libraryOrder(store.library, last: lastWeek)
         let q = search.trimmingCharacters(in: .whitespaces)
         func match(_ c: Chip) -> Bool { q.isEmpty || c.name.localizedCaseInsensitiveContains(q) }
-        let last = lists.last.filter(match), rest = lists.rest.filter(match)
+        let last = lists.last.filter(match), rest = lists.all.filter(match)
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
@@ -763,7 +763,7 @@ struct HabitPicker: View {
                     group(last)
                 }
                 if !rest.isEmpty {
-                    Eyebrow(text: last.isEmpty && lists.last.isEmpty ? "Your habits" : "Other habits", color: Theme.mu, size: 12).padding(.top, 22).padding(.bottom, 4)
+                    Eyebrow(text: "All habits", color: Theme.mu, size: 12).padding(.top, 22).padding(.bottom, 4)
                     group(rest)
                 }
                 if last.isEmpty, rest.isEmpty, !q.isEmpty {
