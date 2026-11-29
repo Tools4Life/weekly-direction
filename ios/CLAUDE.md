@@ -55,7 +55,9 @@ It must clean, never summarize.
 ## The week's questions (Nov 29 2026, iOS only; replaced the Saturday prompts and Growth)
 He writes the week's questions when planning (`qs`, any number; the library in Settings is only a list to pull from, no forced
 anchor). Each is answered any day until the week closes: `qa: [{q, a, at}]` on the week, always written whole and alone
-(`Logic.qaSet`, `AnswerSheet` in `Questions.swift`). A week can close with questions unanswered. `growth` (ratings, Nov 10–28)
+(`Logic.qaSet`, `AnswerSheet` in `Questions.swift`). A week can close with questions unanswered. They are not on This Week
+(that page is today's habits): the journal has one row (`QuestionsRow`) that opens their own page (`QuestionsPage`); the review
+and the week log show them in line. `growth` (ratings, Nov 10–28)
 stays on old weeks but nothing reads or writes it; do not bring ratings back without Eddie asking.
 
 ## Widgets, Live Activity, Dictate (Nov 10 2026)

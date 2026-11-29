@@ -171,6 +171,7 @@ struct MainTabs: View {
         case .stats(let id): StatsView(weekId: id)
         case .focus(let wid, let hid, let k): FocusView(weekId: wid, habitId: hid, day: k)
         case .weekPage(let id): WeekPage(weekId: id)
+        case .questions(let id): QuestionsPage(weekId: id)
         case .write: EntryEditor(entry: nil)
         case .edit(let i): EntryEditor(entry: i)
         case .closed(let id): ClosedMoment(weekId: id)

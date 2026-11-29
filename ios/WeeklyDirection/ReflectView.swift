@@ -17,8 +17,8 @@ struct WeekPage: View {
     @State private var confirmDelete = false
     @State private var editing: EditRef?
     @State private var vision = false
-    /// the question being answered from this page
-    @State private var answering: QPick?
+    /// the week's questions page is open over this one
+    @State private var questions = false
 
     struct EditRef: Identifiable { let id: Int }
 
@@ -84,10 +84,7 @@ struct WeekPage: View {
         }
         .modifier(EntryMenu(onEdit: { i in editing = EditRef(id: i) }))
         .fullScreenCover(item: $editing) { e in EntryEditor(entry: e.id).environmentObject(store).environmentObject(router) }
-        .sheet(item: $answering) { p in
-            AnswerSheet(weekId: weekId, q: p.q).environmentObject(store).environmentObject(recorder)
-                .presentationDragIndicator(.visible).presentationCornerRadius(28).presentationBackground(Theme.bg)
-        }
+        .fullScreenCover(isPresented: $questions) { QuestionsPage(weekId: weekId, back: "Back").environmentObject(store).environmentObject(recorder) }
         .fullScreenCover(isPresented: $vision) { VisionView(weekId: weekId, log: true).environmentObject(store).environmentObject(router).environmentObject(recorder) }
     }
 
@@ -156,12 +153,8 @@ struct WeekPage: View {
                 .padding(.top, 14)
             }
         }
-        // the week's questions with what he answered: the answers are read here, This Week only shows which are open.
-        // In the open week a question can be answered or added to from here too.
-        if w.qs != nil {
-            if active { WeekQuestions(week: w, full: true) { answering = QPick(q: $0) }.padding(.top, 34) }
-            else { WeekQuestions(week: w, full: true).padding(.top, 34) }
-        }
+        // the week's questions are one row that opens their own page, so this page stays the entries
+        QuestionsRow(week: w) { questions = true }.padding(.top, 30)
         if ents.isEmpty && qa.isEmpty {
             Text(active ? "Nothing yet this week." : "Nothing written this week.").font(Theme.jitalic(17)).foregroundStyle(Theme.mu2).padding(.top, 30)
         }

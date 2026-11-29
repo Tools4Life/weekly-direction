@@ -126,10 +126,7 @@ struct ThisWeekView: View {
         .padding(.top, 12)
         .transition(.move(edge: .top).combined(with: .opacity))
         }
-        // the week's questions: open all week, answered any day (Eddie, Nov 29 2026)
-        if w.qs != nil {
-            WeekQuestions(week: w) { router.sheet = .answer(week: w.id, q: $0) }.padding(.top, 26).rise(5)
-        }
+        // the week's questions are not here: this page is today's habits; they have their own page in the journal (Eddie, Nov 29 2026)
         LatestThought(week: w).padding(.top, 14).rise(6)
         StreakCard(info: Logic.streak(store.weeks, store.settings)).padding(.top, 14).rise(7)
     }

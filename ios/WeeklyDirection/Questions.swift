@@ -6,9 +6,11 @@ import SwiftUI
 /// prompts and the Growth ratings (better / same / worse), which are no longer asked for or shown.
 struct WeekQuestions: View {
     let week: Week
-    /// the whole answer under each question (the journal, the review, a past week). Without it only whether it is
-    /// answered: This Week is where the questions are kept in sight, the answers are read in the journal (Eddie, Nov 29 2026)
+    /// the whole answer under each question (the questions page, the review, a past week's log). Without it only whether
+    /// it is answered
     var full = false
+    /// false on the questions page, which has its own title
+    var heading = true
     /// nil: only to read
     var onTap: ((String) -> Void)?
 
@@ -16,13 +18,13 @@ struct WeekQuestions: View {
         let qs = Logic.qsOf(week), open = Logic.openQs(week).count
         if !qs.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                Eyebrow(text: !week.isActive || open == 0 ? "Questions" : "Questions · \(open) to answer", color: week.isActive && open > 0 ? Theme.ac : Theme.mu, size: 12)
+                if heading { Eyebrow(text: !week.isActive || open == 0 ? "Questions" : "Questions · \(open) to answer", color: week.isActive && open > 0 ? Theme.ac : Theme.mu, size: 12) }
                 VStack(spacing: 6) {
                     ForEach(qs, id: \.self) { q in
                         if let onTap { Button { Haptic.tick(); onTap(q) } label: { row(q) }.buttonStyle(.plain) } else { row(q) }
                     }
                 }
-                .padding(.top, 12)
+                .padding(.top, heading ? 12 : 0)
             }
         }
     }
@@ -45,6 +47,81 @@ struct WeekQuestions: View {
         .fullWidth().padding(.horizontal, 16).padding(.vertical, 14).card(16)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The journal's one line for the week's questions: how many are answered, and a tap opens their page. The questions
+/// are not on This Week (that page is today's habits) and not spread down the journal (Eddie, Nov 29 2026: "a click-in
+/// menu or page... a focus page of questions for the week").
+struct QuestionsRow: View {
+    let week: Week
+    let open: () -> Void
+
+    var body: some View {
+        let qs = Logic.qsOf(week), left = Logic.openQs(week).count
+        if !qs.isEmpty {
+            Button { Haptic.tick(); open() } label: {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Questions").caps(16).foregroundStyle(Theme.tx)
+                        Eyebrow(text: "\(qs.count - left) of \(qs.count) answered", color: week.isActive && left > 0 ? Theme.ac : Theme.mu2, size: 11)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.mu2)
+                }
+                .fullWidth().padding(.horizontal, 16).padding(.vertical, 14).card(16)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityIdentifier("questionsRow")
+        }
+    }
+}
+
+/// The week's questions on their own page: each question with its whole answer. In the open week a tap opens the
+/// question to speak or write the answer, or to add to it; a closed week is only read.
+struct QuestionsPage: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var recorder: Recorder
+    @Environment(\.dismiss) private var dismiss
+    let weekId: String
+    /// where the back button returns to
+    var back = "Journal"
+    @State private var answering: QPick?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button { dismiss() } label: {
+                    HStack(spacing: 10) { Image(systemName: "chevron.left").font(.system(size: 15, weight: .medium)); Text(back) }
+                        .foregroundStyle(Theme.mu)
+                }
+                Spacer()
+            }
+            .caps(16).buttonStyle(.plain)
+            .padding(.horizontal, 24).frame(height: 52)
+            ScrollView {
+                if let w = store.week(weekId) {
+                    let left = Logic.openQs(w).count
+                    VStack(alignment: .leading, spacing: 0) {
+                        Eyebrow(text: "\(w.focus) · \(Fmt.weekRange(w, store.settings))", color: Theme.ac)
+                        Text("Questions").font(Theme.jserif(34)).foregroundStyle(Theme.tx).padding(.top, 6)
+                        if w.isActive {
+                            Text(left == 0 ? "All answered. Tap one to add to it." : "\(left) to answer before the week closes. Tap one to answer it.")
+                                .font(Theme.jitalic(16)).foregroundStyle(Theme.mu).padding(.top, 8)
+                        }
+                        if w.isActive { WeekQuestions(week: w, full: true, heading: false) { answering = QPick(q: $0) }.padding(.top, 22) }
+                        else { WeekQuestions(week: w, full: true, heading: false).padding(.top, 22) }
+                    }
+                    .fullWidth().padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 50)
+                }
+            }
+            .scrollIndicators(.hidden)
+        }
+        .background(Theme.bg.ignoresSafeArea())
+        .sheet(item: $answering) { p in
+            AnswerSheet(weekId: weekId, q: p.q).environmentObject(store).environmentObject(recorder)
+                .presentationDragIndicator(.visible).presentationCornerRadius(28).presentationBackground(Theme.bg)
+        }
     }
 }
 

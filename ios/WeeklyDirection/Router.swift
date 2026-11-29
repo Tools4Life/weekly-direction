@@ -13,6 +13,7 @@ final class Router: ObservableObject {
         case stats(String?)                 // week id, or nil for All time
         case focus(week: String, habit: String, day: String)
         case weekPage(String)
+        case questions(String)              // the week's questions on their own page, opened from the journal
         case write
         case edit(Int)
         case closed(String)                 // the closing moment for a week
@@ -110,6 +111,7 @@ final class Router: ObservableObject {
         case "prayer-short": tab = "prayer"; half = true; sheet = .prayer(store.prayers.first { !$0.pinned && $0.body.isEmpty }?.id, pinned: false)
         case "progress": tab = "progress"
         case "progress-habits": tab = "progress"; progressView = "habits"
+        case "questions": tab = "reflect"; if let aw { cover = .questions(aw.id) }
         case "answer": if let aw, let q = Logic.qsOf(aw).first { sheet = .answer(week: aw.id, q: q) }
         case "answer-open": if let aw, let q = Logic.openQs(aw).first { sheet = .answer(week: aw.id, q: q) }
         case "stats": tab = "progress"; if let aw { cover = .stats(aw.id) }

@@ -113,6 +113,7 @@ struct JournalList: View {
                     }
                     .padding(.top, 20)
                     Text(w.focus).font(Theme.jserif(22)).foregroundStyle(Theme.tx).padding(.top, 4).padding(.bottom, 4)
+                    QuestionsRow(week: w) { router.cover = .questions(w.id) }.padding(.top, 10).padding(.bottom, 6)
                     let ents = Array(Journal.entries(w.liveRefl).reversed())
                     // recordings still on the phone hold their place here until they are written down
                     ForEach(recorder.waiting.reversed()) { p in
