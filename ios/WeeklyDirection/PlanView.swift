@@ -29,6 +29,7 @@ struct PlanView: View {
     @State private var saveToken = 0
     @State private var chipSheet: ChipEdit?
     @State private var pickQs = false
+    @State private var pickHabits = false
     @State private var blocked = false
     @State private var typing = false
     /// editing the open week: what the form held when it opened, to tell a change from a look
@@ -65,6 +66,12 @@ struct PlanView: View {
         .onAppear(perform: load)
         .sheet(item: $chipSheet) { e in
             ChipSheet(edit: e, onTray: applyTray, onAdd: addHabit)
+                .environmentObject(store)
+                .presentationDragIndicator(.visible).presentationCornerRadius(28).presentationBackground(Theme.bg)
+        }
+        .sheet(isPresented: $pickHabits) {
+            HabitPicker(tray: $tray, lastWeek: store.weeks.filter { $0.id != replan }.max { $0.sealedAtMs < $1.sealedAtMs },
+                        onChange: saveDraft, onTray: applyTray, onAdd: addHabit)
                 .environmentObject(store)
                 .presentationDragIndicator(.visible).presentationCornerRadius(28).presentationBackground(Theme.bg)
         }
@@ -209,7 +216,7 @@ struct PlanView: View {
 
     private var trayCard: some View {
         VStack(spacing: 0) {
-            if tray.isEmpty { Text("Tap a habit below to add it.").font(Theme.serifItalic(16)).foregroundStyle(Theme.mu2).fullWidth().padding(.vertical, 16) }
+            if tray.isEmpty { Text("No habits yet. Add them below.").font(Theme.serifItalic(16)).foregroundStyle(Theme.mu2).fullWidth().padding(.vertical, 16) }
             ForEach(Array(tray.enumerated()), id: \.offset) { i, raw in
                 if let c = Commitment(raw) {
                     HStack(spacing: 12) {
@@ -236,19 +243,13 @@ struct PlanView: View {
         .overlay(RoundedRectangle(cornerRadius: Theme.r(16), style: .continuous).stroke(Theme.line, lineWidth: 1))
     }
 
-    /// library chips: tap adds, press and hold edits
+    /// one button opens the library as a list (Eddie, Nov 29 2026: "a better way to choose habits instead of a messy
+    /// list"; picked: a sheet with a tidy list, last week's first, a visible edit button)
     private var chips: some View {
-        let inTray = Set(tray.compactMap { strOf($0["chipId"]) }), names = Set(tray.compactMap { $0["name"] as? String })
-        return Flow(spacing: 8) {
-            ForEach(store.library) { ch in
-                let used = inTray.contains(ch.id) || names.contains(ch.name)
-                chip(icon: Theme.symbol(ch.icon), text: ch.name, serif: true)
-                    .opacity(used ? 0.35 : 1)
-                    .onTapGesture { if !used { add(chip: ch) } }
-                    .onLongPressGesture(minimumDuration: 0.48) { Haptic.tick(); var r = ch.raw; r["id"] = ch.id; chipSheet = ChipEdit(mode: .edit, source: r) }
-            }
-            chip(icon: "plus", text: "Write your own", serif: false, dashed: true).onTapGesture { chipSheet = ChipEdit(mode: .new, source: [:]) }
+        Button { Haptic.tick(); pickHabits = true } label: {
+            chip(icon: "plus", text: "Add habits", serif: false, dashed: true).frame(maxWidth: .infinity)
         }
+        .buttonStyle(.plain).accessibilityIdentifier("addHabits")
     }
     private func chip(icon: String, text: String, serif: Bool, dashed: Bool = false) -> some View {
         HStack(spacing: 9) {
@@ -294,6 +295,10 @@ struct PlanView: View {
         qs = Logic.cleanQs((d?["qs"] as? [Any])?.compactMap { $0 as? String } ?? rw?.qs ?? [])
         saved = d != nil && !fresh ? "DRAFT RESUMED" : ""
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { ready = true; opened = sig() }
+        if router.habitsOnOpen, store.isMock {    // screenshots: the habit list
+            router.habitsOnOpen = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { pickHabits = true }
+        }
         if router.chipOnOpen, store.isMock {      // screenshots: a habit kept Sunday to Thursday, in its editor
             router.chipOnOpen = false
             var src: [String: Any] = ["id": "bt", "name": "10 PM Bedtime", "icon": "bed", "days": "01234", "by": "22:00"]
@@ -700,6 +705,120 @@ struct ChipSheet: View {
             onAdd(PlanView.habit(full, id: newUid(), chipId: a == "lib" ? chipId : nil))
         }
         dismiss()
+    }
+}
+
+/// The habit library as a list (Eddie, Nov 29 2026; it was a cloud of chips of uneven widths). One row per habit: icon,
+/// name, its days and time. Tapping a row adds it to the week, or takes it out again; the pencil edits the library habit.
+/// Last week's habits come first, then the rest by name; the search box narrows the list.
+struct HabitPicker: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @Binding var tray: [[String: Any]]
+    let lastWeek: Week?
+    let onChange: () -> Void
+    let onTray: (String, [String: Any]) -> Void
+    let onAdd: ([String: Any]) -> Void
+    @State private var search = ""
+    @State private var chipSheet: ChipEdit?
+
+    /// where the habit sits in this week's list, by library id or by name
+    private func at(_ ch: Chip) -> Int? {
+        tray.firstIndex { strOf($0["chipId"]) == ch.id || $0["name"] as? String == ch.name }
+    }
+
+    var body: some View {
+        let lists = Logic.libraryOrder(store.library, last: lastWeek)
+        let q = search.trimmingCharacters(in: .whitespaces)
+        func match(_ c: Chip) -> Bool { q.isEmpty || c.name.localizedCaseInsensitiveContains(q) }
+        let last = lists.last.filter(match), rest = lists.rest.filter(match)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("Add habits").font(Theme.serif(20)).foregroundStyle(Theme.tx)
+                    Spacer()
+                    Button("Done") { dismiss() }.caps(16).foregroundStyle(Theme.ac).accessibilityIdentifier("habitsDone")
+                }
+                if store.library.count > 7 {
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass").font(.system(size: 14)).foregroundStyle(Theme.mu2)
+                        TextField("Search", text: $search).font(Theme.ui(16)).foregroundStyle(Theme.tx).autocorrectionDisabled()
+                    }
+                    .padding(.horizontal, 13).frame(height: 42)
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.r(12), style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.r(12), style: .continuous).stroke(Theme.line, lineWidth: 1))
+                    .padding(.top, 16)
+                }
+                Button { chipSheet = ChipEdit(mode: .new, source: [:]) } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "plus").font(.system(size: 15)).foregroundStyle(Theme.ac).frame(width: 24)
+                        Text("Write your own").caps(16).foregroundStyle(Theme.ac)
+                        Spacer()
+                    }
+                    .padding(.vertical, 14).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).padding(.top, 10)
+                if !last.isEmpty {
+                    Eyebrow(text: "Last week", color: Theme.mu, size: 12).padding(.top, 14).padding(.bottom, 4)
+                    group(last)
+                }
+                if !rest.isEmpty {
+                    Eyebrow(text: last.isEmpty && lists.last.isEmpty ? "Your habits" : "The rest", color: Theme.mu, size: 12).padding(.top, 22).padding(.bottom, 4)
+                    group(rest)
+                }
+                if last.isEmpty, rest.isEmpty, !q.isEmpty {
+                    Text("Nothing called “\(q)”.").font(Theme.serifItalic(16)).foregroundStyle(Theme.mu2).padding(.top, 20)
+                }
+            }
+            .fullWidth().padding(.horizontal, 20).padding(.top, 34).padding(.bottom, 30)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(Theme.bg)
+        .sheet(item: $chipSheet) { e in
+            ChipSheet(edit: e, onTray: onTray, onAdd: onAdd).environmentObject(store)
+                .presentationDragIndicator(.visible).presentationCornerRadius(28).presentationBackground(Theme.bg)
+        }
+    }
+
+    private func group(_ chips: [Chip]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(chips.enumerated()), id: \.element.id) { n, ch in
+                row(ch)
+                if n < chips.count - 1 { Rectangle().fill(Theme.rule).frame(height: 1).padding(.leading, 51) }
+            }
+        }
+        .card(16)
+    }
+
+    private func row(_ ch: Chip) -> some View {
+        let i = at(ch)
+        var src = ch.raw; src["id"] = ch.id
+        let meta = Commitment(src)?.timeLabel() ?? ""
+        return HStack(spacing: 0) {
+            Button {
+                Haptic.tick()
+                if let i { tray.remove(at: i) } else { tray.append(PlanView.habit(ch.raw, id: newUid(), chipId: ch.id)) }
+                onChange()
+            } label: {
+                HStack(spacing: 12) {
+                    Ico(name: ch.icon, size: 17).foregroundStyle(i != nil ? Theme.ac : Theme.mu).frame(width: 24)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(ch.name).caps(16).foregroundStyle(Theme.tx).lineLimit(1)
+                        if !meta.isEmpty { Text(meta).font(Theme.label(13)).tracking(0.8).foregroundStyle(Theme.mu2).lineLimit(1) }
+                    }
+                    Spacer(minLength: 6)
+                    Image(systemName: i != nil ? "checkmark.circle.fill" : "plus.circle").font(.system(size: 21, weight: .light))
+                        .foregroundStyle(i != nil ? Theme.ac : Theme.mu2)
+                }
+                .padding(.leading, 15).padding(.vertical, 12).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(ch.name).accessibilityValue(i != nil ? "In this week" : "Not added")
+            Button { Haptic.tick(); chipSheet = ChipEdit(mode: .edit, source: src) } label: {
+                Image(systemName: "pencil").font(.system(size: 14)).foregroundStyle(Theme.mu2).frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain).accessibilityLabel("Edit \(ch.name)")
+        }
     }
 }
 

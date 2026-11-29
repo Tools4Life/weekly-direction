@@ -303,6 +303,15 @@ enum Logic {
         return (ws.count, rows)
     }
 
+    /// the habit library for the picker: the habits last week had (in last week's order), then the rest by name
+    static func libraryOrder(_ lib: [Chip], last: Week?) -> (last: [Chip], rest: [Chip]) {
+        let had = last?.commitments ?? []
+        func pos(_ c: Chip) -> Int? { had.firstIndex { $0.chipId == c.id || $0.name == c.name } }
+        let a = lib.filter { pos($0) != nil }.sorted { pos($0)! < pos($1)! }
+        let b = lib.filter { pos($0) == nil }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        return (a, b)
+    }
+
     // ---- the week's questions (Eddie, Nov 29 2026): written by him when planning, as many as he wants, each answered
     // in his own words any day until the week closes. No anchor that is always there, no limit of three, no ratings. ----
     static func qsOf(_ w: Week?) -> [String] { w?.qs ?? [] }

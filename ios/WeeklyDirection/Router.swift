@@ -40,6 +40,8 @@ final class Router: ObservableObject {
     }
     /// `-OpenScreen plan-habit`: open the plan with a habit's editor up (screenshots)
     var chipOnOpen = false
+    /// `-OpenScreen plan-habits`: open the plan with the habit list up (screenshots)
+    var habitsOnOpen = false
     /// `-OpenScreen plan-questions`: open the plan scrolled to its end (screenshots)
     var planAtEnd = false
     /// the review was opened from the mic: start listening as it opens
@@ -86,6 +88,7 @@ final class Router: ObservableObject {
             if store.isMock { store.setSettings(["cafOn": true, "cafFrom": Logic.midnight(Now.date.addingTimeInterval(-6 * 86400)).timeIntervalSince1970 * 1000]) }
             settingsPage = "caffeine"; cover = .settings
         case "plan": cover = .plan(replan: aw?.id)
+        case "plan-habits": habitsOnOpen = true; cover = .plan(replan: aw?.id)
         case "plan-questions": planAtEnd = true; cover = .plan(replan: aw?.id)
         case "plan-habit": chipOnOpen = true; cover = .plan(replan: aw?.id)
         case "reflect": tab = "reflect"
