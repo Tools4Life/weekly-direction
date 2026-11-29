@@ -763,7 +763,7 @@ struct HabitPicker: View {
                     group(last)
                 }
                 if !rest.isEmpty {
-                    Eyebrow(text: last.isEmpty && lists.last.isEmpty ? "Your habits" : "The rest", color: Theme.mu, size: 12).padding(.top, 22).padding(.bottom, 4)
+                    Eyebrow(text: last.isEmpty && lists.last.isEmpty ? "Your habits" : "Other habits", color: Theme.mu, size: 12).padding(.top, 22).padding(.bottom, 4)
                     group(rest)
                 }
                 if last.isEmpty, rest.isEmpty, !q.isEmpty {
