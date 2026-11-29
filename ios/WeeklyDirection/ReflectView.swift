@@ -150,6 +150,8 @@ struct WeekPage: View {
                 .padding(.top, 14)
             }
         }
+        // a closed week's questions with what he answered (the open week's are on This Week)
+        if !active, w.qs != nil { WeekQuestions(week: w, full: true).padding(.top, 34) }
         if ents.isEmpty && qa.isEmpty {
             Text(active ? "Nothing yet this week." : "Nothing written this week.").font(Theme.jitalic(17)).foregroundStyle(Theme.mu2).padding(.top, 30)
         }
@@ -339,8 +341,8 @@ struct EntryEditor: View {
         }
     }
 
-    /// this week's Saturday questions, shown as optional prompts for a new entry (never written into it)
-    private var prompts: [String] { Logic.qsOf(store.activeWeek, store.settings).filter { !$0.isEmpty } }
+    /// this week's questions, shown as optional prompts for a new entry (never written into it)
+    private var prompts: [String] { Logic.qsOf(store.activeWeek).filter { !$0.isEmpty } }
 
     /// An unfinished new entry is kept on this phone only (never in Firestore) until it is added or discarded.
     private var draftKey: String? {

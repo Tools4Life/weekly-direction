@@ -23,6 +23,7 @@ final class Router: ObservableObject {
     enum Sheet: Identifiable, Equatable {
         case habit(week: String, habit: String, day: String?)
         case close(String)
+        case answer(week: String, q: String)   // one of the week's questions, to answer
         case prayer(String?, pinned: Bool)  // prayer id, or nil for a new one
         var id: String { String(describing: self) }
     }
@@ -37,12 +38,10 @@ final class Router: ObservableObject {
             half = false
         }
     }
-    /// `-OpenScreen sphere`: open one sphere's page (screenshots)
-    var openSphere: String?
     /// `-OpenScreen plan-habit`: open the plan with a habit's editor up (screenshots)
     var chipOnOpen = false
-    /// `-OpenScreen close-rate`: open the review on its rating step (screenshots)
-    var rateOnOpen = false
+    /// `-OpenScreen plan-questions`: open the plan scrolled to its end (screenshots)
+    var planAtEnd = false
     /// the review was opened from the mic: start listening as it opens
     var dictateOnOpen = false
     /// `-OpenScreen settings-…`: the settings page to open on
@@ -87,6 +86,7 @@ final class Router: ObservableObject {
             if store.isMock { store.setSettings(["cafOn": true, "cafFrom": Logic.midnight(Now.date.addingTimeInterval(-6 * 86400)).timeIntervalSince1970 * 1000]) }
             settingsPage = "caffeine"; cover = .settings
         case "plan": cover = .plan(replan: aw?.id)
+        case "plan-questions": planAtEnd = true; cover = .plan(replan: aw?.id)
         case "plan-habit": chipOnOpen = true; cover = .plan(replan: aw?.id)
         case "reflect": tab = "reflect"
         case "reflect-offline": tab = "reflect"
@@ -107,9 +107,8 @@ final class Router: ObservableObject {
         case "prayer-short": tab = "prayer"; half = true; sheet = .prayer(store.prayers.first { !$0.pinned && $0.body.isEmpty }?.id, pinned: false)
         case "progress": tab = "progress"
         case "progress-habits": tab = "progress"; progressView = "habits"
-        case "progress-growth": tab = "progress"; progressView = "growth"
-        case "sphere": tab = "progress"; progressView = "growth"; openSphere = Growth.anchorSphere
-        case "close-rate": if let aw { rateOnOpen = true; sheet = .close(aw.id) }
+        case "answer": if let aw, let q = Logic.qsOf(aw).first { sheet = .answer(week: aw.id, q: q) }
+        case "answer-open": if let aw, let q = Logic.openQs(aw).first { sheet = .answer(week: aw.id, q: q) }
         case "stats": tab = "progress"; if let aw { cover = .stats(aw.id) }
         case "stats-all": tab = "progress"; cover = .stats(nil)
         case "close": if let aw { sheet = .close(aw.id) }

@@ -1,98 +1,34 @@
 import SwiftUI
 
-/// Close the week (web: openClose / renderClose): the result as recorded, the Saturday questions as prompts, one free
-/// reflection (spoken or typed), and this week's journal, then Close. Then a rating per question that he
-/// confirms. Closing writes status, closedAt, percentage, reflection and (when rated) growth, nothing else.
+/// Close the week (web: openClose / renderClose): the result as recorded, the week's questions with his answers (any
+/// still open can be answered here), one free reflection (spoken or typed), and this week's journal, then Close.
+/// Closing writes status, closedAt, percentage and reflection, nothing else; a question without an answer stays so.
 struct CloseSheet: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var router: Router
     let weekId: String
     /// the reflection spoken or typed on this page
     @State private var review = ""
-    @State private var questions: [String] = []
     @FocusState private var writing: Bool
     @State private var loaded = false
-    /// step 2 of the review: a rating per question (1 better, 0 same, -1 worse, nil not said), proposed by the `tidy`
-    /// function from what he wrote and confirmed or changed by him before closing
-    @State private var rating = false
-    @State private var ratings: [Int?] = []
-    @State private var quotes: [String] = []
-    /// what was proposed for each question: the sentence is only kept with a rating he left as proposed
-    @State private var proposed: [Int?] = []
-    @State private var asked = false
-    @State private var reading = false
+    /// the question being answered from this page
+    @State private var answering: QPick?
 
-    private func toRatings() {
-        guard !questions.isEmpty else { close(); return }
-        Haptic.tick()
-        writing = false
-        withAnimation(.easeOut(duration: 0.2)) { rating = true }
-        guard !asked, !reading else { return }
-        let text = joined()
-        guard text.count >= 8 else { return }
-        reading = true
-        Task {
-            let r = await Tidy.rate(store, text, questions)
-            reading = false
-            // nothing came back (offline, function down): ask again the next time he comes to this step
-            guard let r else { return }
-            asked = true
-            // a rating he already tapped while it was reading stays his
-            for i in ratings.indices where ratings[i] == nil { ratings[i] = r[i].v; quotes[i] = r[i].quote; proposed[i] = r[i].v }
-        }
-    }
-
-    @ViewBuilder private var rateStep: some View {
-        Button { withAnimation(.easeOut(duration: 0.2)) { rating = false } } label: {
-            HStack(spacing: 8) { Image(systemName: "chevron.left").font(.system(size: 14, weight: .medium)); Text("Reflection") }
-                .caps(15).foregroundStyle(Theme.mu)
-        }
-        .buttonStyle(.plain)
-        Text("How did it go?").title(30).foregroundStyle(Theme.tx).padding(.top, 14)
-        if reading {
-            HStack(spacing: 10) { ProgressView().tint(Theme.ac); Text("Reading your reflection…").font(Theme.ui(15)).foregroundStyle(Theme.mu) }.padding(.top, 14)
-        }
-        ForEach(Array(questions.enumerated()), id: \.offset) { i, q in
-            VStack(alignment: .leading, spacing: 10) {
-                Eyebrow(text: Growth.sphere(q, store.settings), color: Theme.ac, size: 11)
-                Text(q).font(Theme.serif(18)).lineSpacing(3).foregroundStyle(Theme.tx)
-                if i < quotes.count, !quotes[i].isEmpty {
-                    Text("“\(quotes[i])”").font(Theme.serifItalic(15)).lineSpacing(3).foregroundStyle(Theme.mu)
-                }
-                HStack(spacing: 8) { pick("Worse", -1, i); pick("Same", 0, i); pick("Better", 1, i) }.padding(.top, 2)
-            }
-            .padding(.top, 26)
-        }
-    }
-
-    /// always in reach, like sealing on the plan page: Next, then Close the week
+    /// always in reach, like sealing on the plan page
     private var footer: some View {
-        let last = rating || questions.isEmpty
-        return Button { if rating { close() } else { toRatings() } } label: {
-            Text(last ? "Close the week" : "Next").caps(16).foregroundStyle(Theme.onAc)
+        Button { close() } label: {
+            Text("Close the week").caps(16).foregroundStyle(Theme.onAc)
                 .frame(maxWidth: .infinity).frame(height: 52)
                 .background(Theme.ac, in: RoundedRectangle(cornerRadius: Theme.r(14), style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier(rating ? "closeWeek" : "reviewNext")
+        .accessibilityIdentifier("closeWeek")
         .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 10)
         .background(Theme.bg.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Rectangle().fill(Theme.rule).frame(height: 1) }
     }
 
-    /// tap to choose, tap again to clear (not said); one colour: only Better carries the accent
-    private func pick(_ t: String, _ v: Int, _ i: Int) -> some View {
-        let on = i < ratings.count && ratings[i] == v
-        return Button { Haptic.tick(); if i < ratings.count { ratings[i] = on ? nil : v } } label: {
-            Text(t).caps(14).foregroundStyle(on ? (v > 0 ? Theme.onAc : Theme.tx) : Theme.mu2)
-                .frame(maxWidth: .infinity).frame(height: 42)
-                .background(on ? (v > 0 ? Theme.ac : Theme.card2) : Color.clear, in: RoundedRectangle(cornerRadius: Theme.r(11), style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: Theme.r(11), style: .continuous).stroke(on ? (v > 0 ? Theme.ac : Theme.mu2) : Theme.line, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-    }
-
-    /// spoken reflection: tidied, then added to what is already written; the questions are prompts, not fields
+    /// spoken reflection: tidied, then added to what is already written
     private func spoken(_ raw: String) async -> String? {
         let tidy = await Tidy.clean(store, raw, mode: "reflection")
         let text = tidy ?? raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -108,7 +44,6 @@ struct CloseSheet: View {
             if let w = store.week(weekId) {
                 let st = Logic.weekStats(w, store.settings)
                 VStack(alignment: .leading, spacing: 0) {
-                    if rating { rateStep } else {
                     Eyebrow(text: Fmt.weekRange(w, store.settings), color: Theme.mu2, size: 12)
                     Text(w.focus).font(Theme.serif(34)).foregroundStyle(Theme.tx).padding(.top, 6)
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -134,15 +69,10 @@ struct CloseSheet: View {
                         Eyebrow(text: "Caffeine next week", color: Theme.mu, size: 12).padding(.top, 22)
                         Text(lim > 0 ? "Starts at \(lim) mg · AM \(sp.am) · PM \(sp.pm)" : "Caffeine-free").font(Theme.ui(15)).foregroundStyle(Theme.tx).padding(.top, 6)
                     }
+                    // the week's questions with what he answered; one still open can be answered before closing
+                    if w.qs != nil { WeekQuestions(week: w, full: true) { writing = false; answering = QPick(q: $0) }.padding(.top, 28) }
                     DictateCard(title: "Reflect on this week", autoStart: router.dictateOnOpen, onText: spoken).padding(.top, 28)
                     SpokenCompare(key: Spoken.reviewKey(weekId), text: $review)
-                    // the Saturday questions are prompts to talk or write from (Eddie, Nov 10 2026): nothing to fill in
-                    VStack(alignment: .leading, spacing: 12) {
-                        ForEach(questions, id: \.self) { q in
-                            Text(q).font(Theme.serifItalic(16)).lineSpacing(3).foregroundStyle(Theme.mu)
-                        }
-                    }
-                    .padding(.top, 22)
                     Rectangle().fill(Theme.rule).frame(height: 1).padding(.top, 22)
                     line(text: $review, placeholder: "Your reflection").focused($writing).padding(.top, 18)
                     // the line being written stays above the keyboard
@@ -161,21 +91,12 @@ struct CloseSheet: View {
                         }
                         .fullWidth().padding(.top, 16)
                     }
-                    }
                 }
                 .fullWidth().padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 30).id("top")
                 .onAppear {
                     guard !loaded else { return }
                     loaded = true
                     router.dictateOnOpen = false
-                    questions = Logic.qsOf(w, store.settings)
-                    ratings = Array(repeating: nil, count: questions.count)
-                    quotes = Array(repeating: "", count: questions.count)
-                    proposed = Array(repeating: nil, count: questions.count)
-                    if router.rateOnOpen, store.isMock {      // screenshots: the step with a proposal in place
-                        router.rateOnOpen = false; asked = true; rating = true
-                        ratings = [1, 0, nil]; quotes = ["I caught it twice before it went anywhere.", "Worship was freer Sunday; midweek my mind was on the job.", ""]
-                    }
                     review = ReviewDraft.get(store, weekId)
                 }
             }
@@ -187,13 +108,16 @@ struct CloseSheet: View {
         .onChange(of: writing) { _, on in
             if on { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("reviewEnd", anchor: .bottom) } } }
         }
-        .onChange(of: rating) { _, _ in proxy.scrollTo("top", anchor: .top) }
         }
         .scrollDismissesKeyboard(.interactively)
         // nothing scrolls under the sheet's grabber
         .safeAreaInset(edge: .top, spacing: 0) { Theme.bg.frame(height: 26) }
         .safeAreaInset(edge: .bottom, spacing: 0) { if store.week(weekId) != nil { footer } }
         .background(Theme.bg)
+        .sheet(item: $answering) { p in
+            AnswerSheet(weekId: weekId, q: p.q).environmentObject(store)
+                .presentationDragIndicator(.visible).presentationCornerRadius(28).presentationBackground(Theme.bg)
+        }
     }
 
     /// writing straight on the page: no box around it
@@ -212,26 +136,21 @@ struct CloseSheet: View {
     private func close() {
         guard let cur = store.week(weekId), cur.isActive else { router.sheet = nil; return }
         let st = Logic.weekStats(cur, store.settings), text = joined()
-        var fields: [String: Any] = ["status": "closed", "closedAt": Now.ms, "percentage": st.pct, "reflection": text]
-        // only the questions he rated; a week with none gets no `growth` field at all
-        let rated: [[String: Any]] = questions.indices.compactMap { i in
-            guard let v = ratings[i] else { return nil }
-            var r: [String: Any] = ["q": questions[i], "v": v, "s": Growth.sphere(questions[i], store.settings)]
-            // his own sentence, kept so the sphere's page can show growth in his words
-            if proposed[i] == v, !quotes[i].isEmpty { r["t"] = quotes[i] }
-            return r
-        }
-        if !rated.isEmpty { fields["growth"] = rated }
+        let fields: [String: Any] = ["status": "closed", "closedAt": Now.ms, "percentage": st.pct, "reflection": text]
         store.patchWeek(cur, fields)
         ReviewDraft.set(store, weekId, "")
         Spoken.shared.clear(Spoken.reviewKey(weekId), mock: store.isMock)
+        for q in Logic.qsOf(cur) { Spoken.shared.clear(Spoken.answerKey(weekId, q), mock: store.isMock) }
+        // the summary reads his answers too, each under its question
+        let asked = Logic.qsOf(cur).filter { !cur.answer($0).isEmpty }.map { "Question: \($0)\nAnswer: \(cur.answer($0))" }.joined(separator: "\n\n")
+        let whole = [text, asked].filter { !$0.isEmpty }.joined(separator: "\n\n")
         Haptic.success()
         Sound.play(.day, store.settings)
         router.sheet = nil
         router.selK = nil
         let store = store, id = weekId, focus = cur.focus
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { router.cover = .closed(id) }
-        Task { try? await Task.sleep(nanoseconds: 800_000_000); await Summary.write(store: store, weekId: id, focus: focus, text: text) }
+        Task { try? await Task.sleep(nanoseconds: 800_000_000); await Summary.write(store: store, weekId: id, focus: focus, text: whole) }
     }
 }
 

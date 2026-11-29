@@ -100,7 +100,7 @@ struct SettingsView: View {
         group {
             Button { go(.questions) } label: {
                 let n = Logic.libGroups(s).reduce(0) { $0 + $1.qs.count }
-                line("Saturday questions", value: "\(n) in library", chevron: true)
+                line("Question library", value: "\(n) in library", chevron: true)
             }
             .buttonStyle(.plain)
             divider
@@ -125,8 +125,8 @@ struct SettingsView: View {
     // MARK: Saturday questions
 
     @ViewBuilder private var questions: some View {
-        Text("Saturday questions").title(30).foregroundStyle(Theme.tx)
-        label("Anchor · every week")
+        Text("Question library").title(30).foregroundStyle(Theme.tx)
+        label("Anchor")
         group {
             TextField("Anchor question", text: $anchor, axis: .vertical)
                 .font(Theme.serif(18)).lineSpacing(4).foregroundStyle(Theme.tx).focused($focus, equals: "anchor").padding(16)

@@ -15,6 +15,8 @@ struct PlanView: View {
     @State private var thoughts = ""
     @State private var tray: [[String: Any]] = []
     @State private var qs: [String] = []
+    /// the question being written
+    @State private var newQ = ""
     @State private var start: Date?
     @State private var first = false
     @State private var replan: String?
@@ -49,6 +51,8 @@ struct PlanView: View {
                 VStack(alignment: .leading, spacing: 0) { form }
                     .fullWidth().padding(.horizontal, 24).padding(.top, 14).padding(.bottom, 50)
             }
+            // `-OpenScreen plan-questions`: the page opened at the bottom, where the questions are (screenshots)
+            .defaultScrollAnchor(router.planAtEnd ? .bottom : .top)
             .scrollIndicators(.hidden)
             // scrolling the page puts the keyboard away at once, which brings Seal back
             .scrollDismissesKeyboard(.immediately)
@@ -122,21 +126,36 @@ struct PlanView: View {
         .padding(.top, 34)
         trayCard.padding(.top, 10)
         chips.padding(.top, 14)
+        // his own questions for the week (Eddie, Nov 29 2026): written here, answered any day until the week closes
         HStack {
-            Eyebrow(text: "Saturday questions", color: Theme.mu, size: 12)
+            Eyebrow(text: "Questions to answer this week", color: Theme.mu, size: 12)
             Spacer()
-            Button("Change") { pickQs = true }.caps(14).foregroundStyle(Theme.ac)
+            Button("From library") { pickQs = true }.caps(14).foregroundStyle(Theme.ac)
         }
         .padding(.top, 34)
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(qs.enumerated()), id: \.element) { n, q in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(q).font(Theme.serif(17)).lineSpacing(5).foregroundStyle(Theme.tx)
-                    if q == store.settings.anchorQ { Eyebrow(text: "Anchor · every week", color: Theme.ac, size: 11) }
+            ForEach(qs, id: \.self) { q in
+                HStack(alignment: .top, spacing: 8) {
+                    Text(q).font(Theme.serif(17)).lineSpacing(5).foregroundStyle(Theme.tx).fullWidth()
+                    Button { Haptic.tick(); qs.removeAll { $0 == q }; saveDraft() } label: {
+                        Image(systemName: "xmark").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.mu2).frame(width: 30, height: 30)
+                    }
+                    .buttonStyle(.plain).accessibilityLabel("Remove question")
                 }
-                .fullWidth().padding(.horizontal, 15).padding(.vertical, 14)
-                if n < qs.count - 1 { Rectangle().fill(Theme.rule).frame(height: 1).padding(.leading, 15) }
+                .padding(.leading, 15).padding(.trailing, 8).padding(.vertical, 12)
+                Rectangle().fill(Theme.rule).frame(height: 1).padding(.leading, 15)
             }
+            HStack(alignment: .top, spacing: 8) {
+                TextField("Write a question", text: $newQ, axis: .vertical)
+                    .font(Theme.serif(17)).lineSpacing(5).foregroundStyle(Theme.tx)
+                    .accessibilityIdentifier("newQuestion")
+                    // return adds it: a question is one line
+                    .onChange(of: newQ) { _, t in if t.contains("\n") { addQ() } }
+                if !newQ.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Button("Add") { addQ() }.caps(14).foregroundStyle(Theme.ac).buttonStyle(.plain).frame(height: 30)
+                }
+            }
+            .padding(.leading, 15).padding(.trailing, 12).padding(.vertical, 12)
         }
         .card(16).padding(.top, 10)
         if first || replan != nil {
@@ -271,8 +290,8 @@ struct PlanView: View {
         tray = (d?["tray"] as? [[String: Any]] ?? []).map { Self.habit($0, id: strOf($0["id"]) ?? newUid(), chipId: strOf($0["chipId"])) }
         start = msOf(d?["start"]).map { Date(timeIntervalSince1970: $0 / 1000) } ?? (first ? Logic.lastClose(s) : nil)
         marks = d?["marks"] as? [String: Any]
-        let latest = store.weeks.max { $0.sealedAtMs < $1.sealedAtMs }
-        qs = Logic.normQs((d?["qs"] as? [Any])?.compactMap { $0 as? String } ?? rw?.qs ?? Logic.qsOf(latest, s), s)
+        // a new week starts with no questions: they are written for the week, not carried over from the last one
+        qs = Logic.cleanQs((d?["qs"] as? [Any])?.compactMap { $0 as? String } ?? rw?.qs ?? [])
         saved = d != nil && !fresh ? "DRAFT RESUMED" : ""
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { ready = true; opened = sig() }
         if router.chipOnOpen, store.isMock {      // screenshots: a habit kept Sunday to Thursday, in its editor
@@ -284,6 +303,11 @@ struct PlanView: View {
             if UserDefaults.standard.bool(forKey: "MockPerDay") { src["byDays"] = ["0": "22:30"] }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { chipSheet = ChipEdit(mode: .tray, source: src) }
         }
+    }
+    private func addQ() {
+        let n = Logic.cleanQs(qs + [newQ])
+        newQ = ""
+        if n != qs { qs = n; Haptic.tick(); saveDraft() }
     }
     private func sig() -> String {
         let o: [String: Any] = ["f": focus, "v": verse, "r": verseRef, "t": thoughts, "h": tray, "q": qs, "s": start?.timeIntervalSince1970 ?? 0]
@@ -377,7 +401,7 @@ struct PlanView: View {
             "sealedAt": sealedAt, "closedAt": NSNull(),
             "commitments": tray.map { Self.habit($0, id: $0["id"] as? String ?? newUid(), chipId: strOf($0["chipId"])) },
             "percentage": NSNull(), "reflection": "",
-            "planThoughts": thoughts.trimmingCharacters(in: .whitespacesAndNewlines), "qs": Logic.normQs(qs, store.settings),
+            "planThoughts": thoughts.trimmingCharacters(in: .whitespacesAndNewlines), "qs": Logic.cleanQs(qs + [newQ]),
             "editedAt": NSNull(), "createdAt": old.flatMap { msOf($0.raw["createdAt"]) } ?? now,
             "marks": marks ?? [:], "replannedAt": old != nil ? now as Any : NSNull()
         ]
@@ -679,7 +703,7 @@ struct ChipSheet: View {
     }
 }
 
-/// pick two questions from the library; the anchor is always included (web: renderQsSheet)
+/// add questions from the library to this week's (the library is edited in Settings); as many as he wants
 struct QuestionPicker: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
@@ -687,22 +711,21 @@ struct QuestionPicker: View {
     let onChange: () -> Void
 
     var body: some View {
-        let a = store.settings.anchorQ, picked = qs.filter { $0 != a }
+        let a = store.settings.anchorQ
+        let groups = [(title: "Anchor", qs: [a])] + Logic.libGroups(store.settings).map { (title: $0.title, qs: $0.qs.filter { $0 != a }) }
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    Text("Pick two questions · \(picked.count)/2").font(Theme.serif(20)).foregroundStyle(Theme.tx)
+                    Text("From the library").font(Theme.serif(20)).foregroundStyle(Theme.tx)
                     Spacer()
                     Button("Done") { dismiss() }.caps(16).foregroundStyle(Theme.ac)
                 }
-                Eyebrow(text: "Anchor · every week", color: Theme.mu, size: 12).padding(.top, 18)
-                Text(a).font(Theme.serif(17)).foregroundStyle(Theme.tx).padding(.top, 6)
-                ForEach(Logic.libGroups(store.settings), id: \.title) { g in
+                ForEach(groups, id: \.title) { g in
                     Eyebrow(text: g.title, color: Theme.mu, size: 12).padding(.top, 24).padding(.bottom, 4)
-                    ForEach(g.qs.filter { $0 != a }, id: \.self) { q in
-                        let on = picked.contains(q)
+                    ForEach(g.qs.filter { !$0.isEmpty }, id: \.self) { q in
+                        let on = qs.contains(q)
                         Button {
-                            if on { qs = [a] + picked.filter { $0 != q } } else if picked.count < 2 { qs = [a] + picked + [q] } else { return }
+                            if on { qs.removeAll { $0 == q } } else { qs.append(q) }
                             Haptic.tick(); onChange()
                         } label: {
                             Text(q).font(Theme.serif(17)).lineSpacing(4).foregroundStyle(Theme.tx).multilineTextAlignment(.leading)

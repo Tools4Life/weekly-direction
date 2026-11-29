@@ -88,6 +88,7 @@ struct VisionView: View {
             }
         }
         if log {
+            if w.qs != nil { WeekQuestions(week: w, full: true).padding(.top, 34) }
             reflection(w)
             Eyebrow(text: "Habits", color: Theme.mu, size: 12).padding(.top, 34).padding(.bottom, 6)
             ForEach(w.commitments) { c in

@@ -19,6 +19,10 @@ struct SpokenKeep: Codable, Equatable, Identifiable {
 
     static func planKey(_ replan: String?) -> String { "plan." + (replan ?? "new") }
     static func reviewKey(_ weekId: String) -> String { "review." + weekId }
+    /// one question's answer; the same question always gives the same key (`hashValue` changes every launch)
+    static func answerKey(_ weekId: String, _ q: String) -> String {
+        "answer.\(weekId)." + String(q.unicodeScalars.reduce(UInt64(5381)) { ($0 &* 33) ^ UInt64($1.value) }, radix: 36)
+    }
 
     func list(_ key: String, mock: Bool) -> [SpokenKeep] {
         if mock { return mem[key] ?? [] }

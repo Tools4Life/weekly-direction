@@ -303,11 +303,27 @@ enum Logic {
         return (ws.count, rows)
     }
 
-    // ---- Saturday questions ----
-    static func qsOf(_ w: Week?, _ s: Settings) -> [String] { w?.qs ?? s.revQs }
-    static func normQs(_ qs: [String], _ s: Settings) -> [String] {
-        Array(([s.anchorQ] + qs.filter { !$0.isEmpty && $0 != s.anchorQ }).prefix(3))
+    // ---- the week's questions (Eddie, Nov 29 2026): written by him when planning, as many as he wants, each answered
+    // in his own words any day until the week closes. No anchor that is always there, no limit of three, no ratings. ----
+    static func qsOf(_ w: Week?) -> [String] { w?.qs ?? [] }
+    /// one line each, no blanks, no repeats, in the order written
+    static func cleanQs(_ qs: [String]) -> [String] {
+        var out: [String] = []
+        for q in qs {
+            let t = q.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+            if !t.isEmpty, !out.contains(t) { out.append(t) }
+        }
+        return out
     }
+    /// the week's `qa` field with one question's answer set (empty text takes the answer away); the other answers stay
+    static func qaSet(_ w: Week, _ q: String, _ text: String, at: Double) -> [[String: Any]] {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var out: [[String: Any]] = w.qa.filter { $0.q != q }.map { ["q": $0.q, "a": $0.a, "at": $0.at] }
+        if !t.isEmpty { out.append(["q": q, "a": t, "at": at]) }
+        return out
+    }
+    /// the week's questions that have no answer yet
+    static func openQs(_ w: Week) -> [String] { qsOf(w).filter { w.answer($0).isEmpty } }
     static func libGroups(_ s: Settings) -> [(title: String, qs: [String])] {
         var out: [(title: String, qs: [String])] = [], g: (title: String, qs: [String]) = ("Questions", [])
         for l in s.qLib.components(separatedBy: "\n").map({ $0.trimmingCharacters(in: .whitespaces) }) where !l.isEmpty {

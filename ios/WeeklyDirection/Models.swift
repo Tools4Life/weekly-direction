@@ -68,8 +68,13 @@ struct Week: Identifiable, Equatable {
     let percentage: Int?
     let planThoughts: String
     let commitments: [Commitment]
-    /// the week's own Saturday questions, if it has a set
+    /// the week's own questions, written when it was planned (nil when it has none)
     let qs: [String]?
+    /// his answers to the week's questions (iOS only, Nov 29 2026): one per question he has answered, written any day
+    /// until the week closes. The field is always written whole; a question with no entry is unanswered.
+    let qa: [Answer]
+    struct Answer: Equatable { let q: String; let a: String; let at: Double }
+    func answer(_ q: String) -> String { qa.first { $0.q == q }?.a ?? "" }
     /// done[dayKey][habitId or habitId@flag]
     let done: [String: [String: Any]]
     /// marks[dayKey] = "on" | "drift"
@@ -79,7 +84,8 @@ struct Week: Identifiable, Equatable {
     let liveRefl: String
     let reflection: String
     let summary: String?
-    /// ratings confirmed at the review: one per Saturday question he spoke to (iOS only; older weeks have none)
+    /// ratings confirmed at the review, Nov 10 to 28 2026 (the Growth system, removed Nov 29 2026). Nothing shows or
+    /// writes them any more; the weeks that have them keep them.
     let growth: [Rating]
     /// `s` is the sphere the question belonged to when it was rated (its group in the question library)
     /// `t` is the sentence of his the rating rested on, when the proposal he confirmed came with one
@@ -103,6 +109,10 @@ struct Week: Identifiable, Equatable {
         commitments = (d["commitments"] as? [[String: Any]] ?? []).compactMap(Commitment.init)
         let q = (d["qs"] as? [Any])?.compactMap { $0 as? String } ?? []
         qs = q.isEmpty ? nil : q
+        qa = (d["qa"] as? [[String: Any]] ?? []).compactMap { r in
+            guard let q = r["q"] as? String, let a = r["a"] as? String, !a.isEmpty else { return nil }
+            return Answer(q: q, a: a, at: msOf(r["at"]) ?? 0)
+        }
         done = d["done"] as? [String: [String: Any]] ?? [:]
         marks = (d["marks"] as? [String: Any] ?? [:]).compactMapValues { $0 as? String }
         var r: [String: [String: Double]] = [:]

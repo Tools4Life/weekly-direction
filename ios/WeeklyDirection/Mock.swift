@@ -8,6 +8,9 @@ enum Mock {
         UserDefaults.standard.bool(forKey: "UITestSeed") || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
 
+    /// sample questions of the kind he writes for a week
+    static let questions = ["Where did I compromise this week, and what did I tell myself to allow it?",
+                            "What would it look like to be fully present with my family on a job-heavy day?"]
     private static func ms(_ day: String, _ hm: String) -> Double { Rules.localDate(day, hm)!.timeIntervalSince1970 * 1000 }
 
     @MainActor static func load(into store: Store) {
@@ -42,7 +45,8 @@ enum Mock {
             "verse": "But Daniel purposed in his heart that he would not defile himself.", "verseRef": "Daniel 1:8",
             "sealedAt": ms("2026-11-07", "17:30"), "commitments": habits,
             "planThoughts": "Commit seriously after two slack days.\n\nMornings first.",
-            "qs": Defaults.revQs,
+            "qs": Mock.questions,
+            "qa": [["q": Mock.questions[0], "a": "Thursday night. I was tired, alone in the office and I had already decided the day was lost. The compromise started at lunch when I skipped the walk.", "at": ms("2026-11-10", "21:05")]],
             "done": [
                 "2026-11-08": ["md": true, "ge": true, "ph": true],
                 "2026-11-09": ["md": true, "md@grace": true, "wr": true, "ge": true, "ph": false, "ph@fail": true],
@@ -52,25 +56,22 @@ enum Mock {
             "marks": ["2026-11-08": "on"],
             "liveRefl": live
         ]
-        func closed(_ id: String, _ focus: String, _ pct: Int, _ refl: String = "", _ summary: String? = nil, growth: [Int?] = []) -> [String: Any] {
+        func closed(_ id: String, _ focus: String, _ pct: Int, _ refl: String = "", _ summary: String? = nil) -> [String: Any] {
             var w: [String: Any] = ["id": id, "status": "closed", "focus": focus, "sealedAt": ms(id, "17:30"),
                                     "closedAt": ms(id, "17:30") + 7 * 864e5, "percentage": pct, "commitments": habits, "reflection": refl]
-            if let summary { w["summary"] = summary }
-            let said = [1: ["I caught it twice before it went anywhere.", "Worship was freer than it has been in a month.", "I was home by six most nights."],
-                        0: ["About the same as last week, honestly.", "Sunday was good; midweek my mind was on the job.", "At home, yes. Mornings with God were rushed."],
-                        -1: ["Thursday night got away from me again.", "I could not settle my mind at all.", "I was on the phone through dinner twice."]]
-            let rated = zip(Defaults.revQs.indices, growth).compactMap { i, v in
-                v.map { ["q": Defaults.revQs[i], "v": $0, "s": Growth.sphere(Defaults.revQs[i], Settings()), "t": said[$0]![i]] as [String: Any] }
+            if let summary {
+                w["summary"] = summary
+                w["qs"] = questions
+                w["qa"] = [["q": questions[1], "a": "Phone in the truck until the kids are in bed. I did it twice and both evenings were different.", "at": ms(id, "17:00") + 6 * 864e5]]
             }
-            if !rated.isEmpty { w["growth"] = rated }
             return w
         }
         let weeks = [
             active,
             closed("2026-10-31", "Law", 71, "Thursday, 8:10 pm\nTwo very different days this week.",
-                   "I saw two very different days this week: one where I followed my commitments and one where I did not, and the difference was night and day. Morning devotion set the tone.", growth: [1, 1, 0]),
-            closed("2026-10-24", "Word", 80, growth: [0, 1, nil]),
-            closed("2026-10-17", "Rest", 64, growth: [-1, 0, -1])
+                   "I saw two very different days this week: one where I followed my commitments and one where I did not, and the difference was night and day. Morning devotion set the tone."),
+            closed("2026-10-24", "Word", 80),
+            closed("2026-10-17", "Rest", 64)
         ]
         let prayers: [[String: Any]] = [
             ["id": "p1", "text": "Provision", "icon": "money", "body": "Lord, provide for the house and the church.\n\nAmen.", "created": ms("2026-12-31", "09:00")],

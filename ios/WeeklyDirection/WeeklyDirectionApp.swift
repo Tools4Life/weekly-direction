@@ -155,7 +155,7 @@ struct MainTabs: View {
         .sheet(item: $router.sheet) { s in
             sheet(s).environmentObject(store).environmentObject(router).environmentObject(recorder)
                 // a habit, and a prayer with nothing but its name, open as a half sheet; pull it up for more room
-                .presentationDetents({ if case .close = s { return [.large] } else { return [.medium, .large] } }(), selection: $router.detent)
+                .presentationDetents({ if case .close = s { return [.large] } else if case .answer = s { return [.large] } else { return [.medium, .large] } }(), selection: $router.detent)
                 .presentationDragIndicator(.visible)
                 .presentationCornerRadius(28)
                 .presentationBackground(Theme.bg)
@@ -184,6 +184,7 @@ struct MainTabs: View {
         case .habit(let wid, let hid, let k): HabitSheet(weekId: wid, habitId: hid, day: k)
         case .prayer(let id, let pinned): PrayerSheet(prayerId: id, pinned: pinned)
         case .close(let id): CloseSheet(weekId: id)
+        case .answer(let wid, let q): AnswerSheet(weekId: wid, q: q)
         }
     }
 }

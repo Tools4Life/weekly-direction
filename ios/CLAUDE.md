@@ -50,8 +50,13 @@ Every report shows the simulator shot next to the reference, says what was not v
 ## Voice in plan and review (Nov 10 2026)
 `DictateCard` + `Tidy` (Dictate.swift) and `Recorder.startDictation / finishDictation`. Cloud Function `tidy` takes
 `{mode: "vision" | "reflection", text}` → `{text}`; `{mode: "rate", text, questions}` → `{ratings: [{v, quote}]}` (a proposal).
-Closing a week on iOS also writes `growth: [{q, v}]` (confirmed ratings; iOS-only field, see `Growth.swift`). It must clean, never summarize. The Saturday questions are prompts on
-the review page, not fields: the review saves the journal plus the reflection as one more stamped entry.
+It must clean, never summarize.
+
+## The week's questions (Nov 29 2026, iOS only; replaced the Saturday prompts and Growth)
+He writes the week's questions when planning (`qs`, any number; the library in Settings is only a list to pull from, no forced
+anchor). Each is answered any day until the week closes: `qa: [{q, a, at}]` on the week, always written whole and alone
+(`Logic.qaSet`, `AnswerSheet` in `Questions.swift`). A week can close with questions unanswered. `growth` (ratings, Nov 10–28)
+stays on old weeks but nothing reads or writes it; do not bring ratings back without Eddie asking.
 
 ## Widgets, Live Activity, Dictate (Nov 10 2026)
 Target `WeeklyDirectionWidgets` (see project.yml). `Shared/` is compiled into both targets: `WidgetSnapshot` (what the widgets

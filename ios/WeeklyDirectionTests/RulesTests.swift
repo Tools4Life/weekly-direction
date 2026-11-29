@@ -148,27 +148,29 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(w.done[k]?["ph@late"] as? Bool, false)
     }
 
-    func testGrowthRowsAndTrend() {
-        XCTAssertNil(Growth.trend([1, 1, 1]))
-        XCTAssertEqual(Growth.trend([-1, -1, 0, 1, 1, 1]), 1)
-        XCTAssertEqual(Growth.trend([1, 1, 1, 0, -1, -1]), -1)
-        XCTAssertEqual(Growth.trend([0, 1, 0, 0, 1, 0]), 0)
-        let g = Growth.rows(store.weeks)
-        XCTAssertEqual(g.weeks.map(\.focus), ["Rest", "Word", "Law"])
-        // by sphere, the anchor first
-        XCTAssertEqual(g.rows.first?.sphere, Growth.anchorSphere)
-        XCTAssertEqual(g.rows.first?.cells, [-1, 0, 1])
-        // a sphere not spoken to in a week is empty there, not "same"
-        let third = Growth.sphere(Defaults.revQs[2], store.settings)
-        XCTAssertEqual(Growth.sphere(Defaults.revQs[0], store.settings), Growth.anchorSphere)
-        XCTAssertNotNil(g.rows.first { $0.sphere == third })
-        // one sphere over time: oldest first, with what he said; worse, same, better
-        let p = Growth.points(store.weeks, Growth.anchorSphere)
-        XCTAssertEqual(p.map(\.v), [-1, 0, 1])
-        XCTAssertEqual(p.last?.said.first, "I caught it twice before it went anywhere.")
-        XCTAssertEqual(Growth.standing(p).better, 1)
-        XCTAssertEqual(Growth.standing(p).of, 3)
-        XCTAssertEqual(Growth.holding(p), 2)
+    func testWeekQuestionsAndAnswers() {
+        // as written: one line each, no blanks, no repeats, no limit, nothing added
+        XCTAssertEqual(Logic.cleanQs(["  What did I\navoid?  ", "", "What did I avoid?", "B", "C", "D"]), ["What did I avoid?", "B", "C", "D"])
+        let w = store.activeWeek!
+        let qs = Logic.qsOf(w)
+        XCTAssertEqual(qs, Mock.questions)
+        XCTAssertFalse(w.answer(qs[0]).isEmpty)
+        XCTAssertEqual(Logic.openQs(w), [qs[1]])
+        // answering writes only `qa`, and the other answer stays
+        store.patchWeek(w, ["qa": Logic.qaSet(w, qs[1], "  Phone away at six.  ", at: 5)])
+        var n = store.activeWeek!
+        XCTAssertEqual(n.answer(qs[1]), "Phone away at six.")
+        XCTAssertEqual(n.answer(qs[0]), w.answer(qs[0]))
+        XCTAssertTrue(Logic.openQs(n).isEmpty)
+        XCTAssertEqual(n.liveRefl, w.liveRefl)
+        // an answer can be rewritten, and emptied again, until the week closes
+        store.patchWeek(n, ["qa": Logic.qaSet(n, qs[1], "", at: 6)])
+        n = store.activeWeek!
+        XCTAssertEqual(Logic.openQs(n), [qs[1]])
+        XCTAssertEqual(n.qa.count, 1)
+        // the same question always gives the same key for its spoken words
+        XCTAssertEqual(Spoken.answerKey("w", "a?"), Spoken.answerKey("w", "a?"))
+        XCTAssertNotEqual(Spoken.answerKey("w", "a?"), Spoken.answerKey("w", "b?"))
     }
 
     func testJournalBlocksAndEdits() {
