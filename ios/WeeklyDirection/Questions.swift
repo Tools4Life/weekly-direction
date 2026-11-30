@@ -91,8 +91,7 @@ struct QuestionsPage: View {
 
     /// the line under the title in the open week
     static func subtitle(open: Int) -> String {
-        open == 0 ? "What is this week teaching you? Everything answered. Tap one to add to it."
-                  : "What is this week teaching you? \(open) open until the week closes."
+        open == 0 ? "Reflections for the week. All answered." : "Reflections for the week. \(open) open."
     }
 
     var body: some View {
@@ -111,8 +110,8 @@ struct QuestionsPage: View {
                     let left = Logic.openQs(w).count
                     VStack(alignment: .leading, spacing: 0) {
                         Eyebrow(text: "\(w.focus) · \(Fmt.weekRange(w, store.settings))", color: Theme.ac)
-                        // wording (Eddie, Nov 30 2026): the page is for weekly reflection and learning
-                        Text("Reflection").font(Theme.jserif(34)).foregroundStyle(Theme.tx).padding(.top, 6)
+                        // wording (Eddie, Nov 30 2026): the questions are for weekly reflection and learning
+                        Text("Questions").font(Theme.jserif(34)).foregroundStyle(Theme.tx).padding(.top, 6)
                         if w.isActive {
                             Text(Self.subtitle(open: left))
                                 .font(Theme.jitalic(16)).foregroundStyle(Theme.mu).padding(.top, 8)
@@ -257,7 +256,7 @@ struct QPick: Identifiable {
     var id: String { q }
 }
 
-/// The open week's questions, changed from the Reflection page: write one, pull from the library, take one out. A question
+/// The open week's questions, changed from the Questions page: write one, pull from the library, take one out. A question
 /// that already has an answer stays (its answer would be hidden), so nothing written is lost. Saved as the week's `qs`
 /// field alone when the sheet closes, however it closes.
 struct QuestionsEditSheet: View {
@@ -313,7 +312,7 @@ struct QuestionsEditSheet: View {
 }
 
 /// The week's question list as an editable card: each question with an x, then a field to write a new one (return or
-/// Add). Questions in `locked` have an answer and show "Answered" in place of the x. Used by Plan and the Reflection page.
+/// Add). Questions in `locked` have an answer and show "Answered" in place of the x. Used by Plan and the Questions page.
 struct QuestionListEditor: View {
     @Binding var qs: [String]
     @Binding var newQ: String

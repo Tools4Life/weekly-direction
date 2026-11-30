@@ -56,8 +56,8 @@ It must clean, never summarize.
 He writes the week's questions when planning (`qs`, any number; the library in Settings is only a list to pull from, no forced
 anchor). Each is answered any day until the week closes: `qa: [{q, a, at}]` on the week, always written whole and alone
 (`Logic.qaSet`, `AnswerSheet` in `Questions.swift`). A week can close with questions unanswered. They are not on This Week
-(that page is today's habits): the journal has one row (`QuestionsRow`) that opens their own page (`QuestionsPage`, titled
-Reflection since Nov 30, with Edit questions → `QuestionsEditSheet`; answered questions can't be removed there); the review
+(that page is today's habits): the journal has one row (`QuestionsRow`) that opens their own page (`QuestionsPage`, subtitle
+"Reflections for the week. N open." since Nov 30, with Edit questions → `QuestionsEditSheet`; answered questions can't be removed there); the review
 and the week log show them in line. `growth` (ratings, Nov 10–28)
 stays on old weeks but nothing reads or writes it; do not bring ratings back without Eddie asking.
 

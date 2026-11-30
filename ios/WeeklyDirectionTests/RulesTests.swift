@@ -184,10 +184,10 @@ final class RulesTests: XCTestCase {
         XCTAssertNotEqual(Spoken.answerKey("w", "a?"), Spoken.answerKey("w", "b?"))
     }
 
-    /// Edit questions on the Reflection page (Nov 30 2026): any number, written as `qs` alone; answers stay
+    /// Edit questions on the Questions page (Nov 30 2026): any number, written as `qs` alone; answers stay
     func testEditQuestionsFromReflection() {
-        XCTAssertEqual(QuestionsPage.subtitle(open: 3), "What is this week teaching you? 3 open until the week closes.")
-        XCTAssertEqual(QuestionsPage.subtitle(open: 0), "What is this week teaching you? Everything answered. Tap one to add to it.")
+        XCTAssertEqual(QuestionsPage.subtitle(open: 3), "Reflections for the week. 3 open.")
+        XCTAssertEqual(QuestionsPage.subtitle(open: 0), "Reflections for the week. All answered.")
         let w = store.activeWeek!
         let more = Logic.cleanQs(Logic.qsOf(w) + ["What fruit am I starting to see?", "Where did I see growth this week?", "What would I do differently?"])
         XCTAssertGreaterThan(more.count, 3)
