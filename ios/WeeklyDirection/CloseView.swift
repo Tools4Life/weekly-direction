@@ -123,8 +123,8 @@ struct CloseSheet: View {
 
     /// writing straight on the page: no box around it
     private func line(text: Binding<String>, placeholder: String) -> some View {
-        TextField(placeholder, text: text, axis: .vertical)
-            .font(Theme.serif(18)).lineSpacing(6).foregroundStyle(Theme.tx).fullWidth()
+        ParagraphField(text: text, placeholder: placeholder, font: Theme.serif(18), lineSpacing: 6)
+            .foregroundStyle(Theme.tx).fullWidth()
     }
 
     /// what is saved as the week's reflection: the journal as it stands, then this reflection as one more stamped entry

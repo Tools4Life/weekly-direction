@@ -32,6 +32,9 @@ struct PlanView: View {
     @State private var pickHabits = false
     @State private var blocked = false
     @State private var typing = false
+    /// writing the vision: the page puts the box at the top once, so its dozen lines fit above the keyboard (Nov 30 2026:
+    /// new lines went under the keyboard). Not on every key: moving the page while typing lost keys
+    @FocusState private var visionFocus: Bool
     /// editing the open week: what the form held when it opened, to tell a change from a look
     @State private var opened = ""
     @State private var confirmDiscard = false
@@ -48,15 +51,20 @@ struct PlanView: View {
                 Text(saved).font(Theme.label(12)).tracking(1.5).foregroundStyle(Theme.mu2)
             }
             .padding(.horizontal, 24).frame(height: 52)
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) { form }
                     .fullWidth().padding(.horizontal, 24).padding(.top, 14).padding(.bottom, 50)
+            }
+            .onChange(of: visionFocus) { _, on in
+                if on { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { withAnimation { proxy.scrollTo("visionTop", anchor: .top) } } }
             }
             // `-OpenScreen plan-questions`: the page opened at the bottom, where the questions are (screenshots)
             .defaultScrollAnchor(router.planAtEnd ? .bottom : .top)
             .scrollIndicators(.hidden)
             // scrolling the page puts the keyboard away at once, which brings Seal back
             .scrollDismissesKeyboard(.immediately)
+            }
             // out of the way while typing, so the field being written in keeps the room
             if !typing { footer }
         }
@@ -115,12 +123,14 @@ struct PlanView: View {
             .padding(.top, 26)
         // taking his own words back changes the vision, which saves the draft like any other edit to it
         SpokenCompare(key: Spoken.planKey(replan), text: $thoughts)
-        Eyebrow(text: "Vision", color: Theme.mu, size: 12).padding(.top, 26)
+        Eyebrow(text: "Vision", color: Theme.mu, size: 12).padding(.top, 26).id("visionTop")
         field {
-            TextField("What do you want this week to be?", text: $thoughts, axis: .vertical)
-                // a long vision stays a box of a dozen lines that scrolls inside itself (Eddie, Nov 11 2026): the page under
-                // it stays short, so the habits and Seal are a flick away and not a page of text away
-                .font(Theme.serif(17)).lineSpacing(6).lineLimit(4...12)
+            // a long vision stays a box of a dozen lines that scrolls inside itself (Eddie, Nov 11 2026): the page under
+            // it stays short, so the habits and Seal are a flick away and not a page of text away. Return always makes a new
+            // line, so paragraphs can have a blank line between them (Nov 30 2026)
+            ParagraphField(text: $thoughts, placeholder: "What do you want this week to be?", font: Theme.serif(17),
+                           lineSpacing: 6, minLines: 4, maxLines: 12, focus: $visionFocus)
+                .accessibilityIdentifier("vision")
                 .onChange(of: thoughts) { _, _ in saveDraft() }
         }
         .padding(.top, 10)
@@ -514,8 +524,8 @@ struct ChipSheet: View {
                 }
                 .padding(.top, 14)
                 Eyebrow(text: "About", color: Theme.mu, size: 12).padding(.top, 22)
-                TextField("Why it matters, and the verse behind it", text: $about, axis: .vertical)
-                    .font(Theme.serif(17)).lineSpacing(5).foregroundStyle(Theme.tx).frame(minHeight: 70, alignment: .topLeading)
+                ParagraphField(text: $about, placeholder: "Why it matters, and the verse behind it", font: Theme.serif(17), lineSpacing: 5)
+                    .foregroundStyle(Theme.tx).frame(minHeight: 70, alignment: .topLeading)
                     .padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.r(14), style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: Theme.r(14), style: .continuous).stroke(Theme.line, lineWidth: 1)).padding(.top, 8)
                 Eyebrow(text: "Icon", color: Theme.mu, size: 12).padding(.top, 22)

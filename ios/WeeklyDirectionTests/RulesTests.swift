@@ -184,6 +184,14 @@ final class RulesTests: XCTestCase {
         XCTAssertNotEqual(Spoken.answerKey("w", "a?"), Spoken.answerKey("w", "b?"))
     }
 
+    /// the paragraph box's height text: a blank last line still counts, and a short text still fills the minimum
+    func testParagraphFieldSizing() {
+        XCTAssertEqual(ParagraphField.sizing("", minLines: 1), " ")
+        XCTAssertEqual(ParagraphField.sizing("One\n\n", minLines: 1), "One\n\n ")
+        XCTAssertEqual(ParagraphField.sizing("One", minLines: 4).components(separatedBy: "\n").count, 4)
+        XCTAssertEqual(ParagraphField.sizing("A\n\nB\n\nC", minLines: 4), "A\n\nB\n\nC")
+    }
+
     /// Edit questions on the Questions page (Nov 30 2026): any number, written as `qs` alone; answers stay
     func testEditQuestionsFromReflection() {
         XCTAssertEqual(QuestionsPage.subtitle(open: 3), "Reflections for the week. 3 open.")

@@ -180,9 +180,8 @@ struct AnswerSheet: View {
                         // the answer sits right under its question, with no placeholder words (Eddie, Nov 29 2026); speaking
                         // or writing more comes after it, since an answer is added to over the week
                         if !text.isEmpty || typing {
-                            TextField("", text: $text, axis: .vertical)
-                                .font(Theme.serif(18)).lineSpacing(6).foregroundStyle(Theme.tx).fullWidth()
-                                .focused($writing).padding(.top, 20)
+                            ParagraphField(text: $text, font: Theme.serif(18), lineSpacing: 6, focus: $writing)
+                                .foregroundStyle(Theme.tx).fullWidth().padding(.top, 20)
                                 .accessibilityIdentifier("answerText")
                             // the line being written stays above the keyboard
                             Color.clear.frame(height: 1).id("answerEnd")
