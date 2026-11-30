@@ -94,6 +94,7 @@ final class Router: ObservableObject {
         case "plan-habit": chipOnOpen = true; cover = .plan(replan: aw?.id)
         case "reflect": tab = "reflect"
         case "reflect-offline": tab = "reflect"
+        case "reflect-earlier": tab = "reflect"; journalView = "earlier"
         case "week-page": tab = "reflect"; if let aw { cover = .weekPage(aw.id) }
         case "week-page-past": tab = "reflect"; if let w = store.weeks.first(where: { !$0.isActive && $0.summary != nil }) { cover = .weekPage(w.id) }
         case "week-page-select": tab = "reflect"; selectMode = true; if let aw { cover = .weekPage(aw.id) }
@@ -128,4 +129,6 @@ final class Router: ObservableObject {
     @Published var selectMode = false
     @Published var entryMenu: Int?
     @Published var progressView = "weeks"
+    /// the Journal tab's page: week (this week) | earlier (the weeks before it)
+    @Published var journalView = "week"
 }

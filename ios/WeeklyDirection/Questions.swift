@@ -135,6 +135,8 @@ struct AnswerSheet: View {
     @State private var text = ""
     @State private var loaded = false
     @FocusState private var writing: Bool
+    /// the writing field is shown before there is any text (he tapped Write it)
+    @State private var typing = false
 
     /// the words as spoken are kept per question, on this phone only (see `Spoken`)
     private var key: String { Spoken.answerKey(weekId, q) }
@@ -147,20 +149,35 @@ struct AnswerSheet: View {
                     Eyebrow(text: "Question", color: Theme.ac, size: 12)
                     Text(q).font(Theme.serif(24)).lineSpacing(5).foregroundStyle(Theme.tx).padding(.top, 8)
                     if active {
-                        DictateCard(title: "Speak your answer", onText: spoken).padding(.top, 26)
+                        // the answer sits right under its question, with no placeholder words (Eddie, Nov 29 2026); speaking
+                        // or writing more comes after it, since an answer is added to over the week
+                        if !text.isEmpty || typing {
+                            TextField("", text: $text, axis: .vertical)
+                                .font(Theme.serif(18)).lineSpacing(6).foregroundStyle(Theme.tx).fullWidth()
+                                .focused($writing).padding(.top, 20)
+                                .accessibilityIdentifier("answerText")
+                            // the line being written stays above the keyboard
+                            Color.clear.frame(height: 1).id("answerEnd")
+                        }
+                        DictateCard(title: text.isEmpty ? "Speak your answer" : "Add to it by voice", onText: spoken).padding(.top, 26)
                         SpokenCompare(key: key, text: $text)
-                        Rectangle().fill(Theme.rule).frame(height: 1).padding(.top, 22)
-                        TextField("Your answer", text: $text, axis: .vertical)
-                            .font(Theme.serif(18)).lineSpacing(6).foregroundStyle(Theme.tx).fullWidth()
-                            .focused($writing).padding(.top, 18)
-                            .accessibilityIdentifier("answerText")
+                        if text.isEmpty, !typing {
+                            Button { Haptic.tick(); typing = true; DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { writing = true } } label: {
+                                HStack(spacing: 14) {
+                                    Image(systemName: "pencil").font(.system(size: 18, weight: .medium)).foregroundStyle(Theme.tx)
+                                        .frame(width: 46, height: 46).background(Theme.card2, in: Circle())
+                                    Text("Write it").caps(16).foregroundStyle(Theme.tx)
+                                    Spacer(minLength: 0)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain).accessibilityIdentifier("answerWrite").padding(.top, 14)
+                        }
                     } else {
                         Rectangle().fill(Theme.rule).frame(height: 1).padding(.top, 22)
                         if text.isEmpty { Text("Not answered.").font(Theme.serifItalic(17)).foregroundStyle(Theme.mu2).padding(.top, 18) }
                         else { Text(text).font(Theme.serif(18)).lineSpacing(6).foregroundStyle(Theme.tx).padding(.top, 18) }
                     }
-                    // the line being written stays above the keyboard
-                    Color.clear.frame(height: 22).id("answerEnd")
                 }
                 .fullWidth().padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 30)
             }

@@ -93,18 +93,24 @@ struct JournalList: View {
         let past = store.weeks.filter { w in
             w.status == "closed" && (!(w.reflection.isEmpty ? w.liveRefl : w.reflection).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || w.summary != nil)
         }.sorted { $0.sealedAtMs > $1.sealedAtMs }
+        let earlier = router.journalView == "earlier"
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Text("Journal").font(Theme.jserif(34)).foregroundStyle(Theme.tx)
                     Spacer()
                 }
+                // two pages, not one scroll (Eddie, Nov 29 2026: "make this week and prior weeks feel like distinct focus pages")
+                Seg(options: [("week", "This week"), ("earlier", "Earlier weeks")], value: $router.journalView).padding(.top, 14)
                 RecorderStatus().padding(.top, 10)
-                if let w = store.activeWeek {
+                if !earlier, store.activeWeek == nil {
+                    Text("No week is open.").font(Theme.jitalic(17)).foregroundStyle(Theme.mu2).padding(.top, 24)
+                }
+                if !earlier, let w = store.activeWeek {
                     // this week's focus word leads the page, as large as the earlier weeks' names are small
                     // adding an entry looks and sits the same as adding a prayer: "+ NEW" at the right of the section line
                     HStack {
-                        Eyebrow(text: "This week · \(Fmt.weekRange(w, store.settings))", color: Theme.ac)
+                        Eyebrow(text: Fmt.weekRange(w, store.settings), color: Theme.ac)
                         Spacer()
                         Button { router.cover = .write } label: {
                             HStack(spacing: 8) { Image(systemName: "plus").font(.system(size: 15)); Text("New").caps(16) }.foregroundStyle(Theme.ac)
@@ -112,7 +118,7 @@ struct JournalList: View {
                         .buttonStyle(.plain).accessibilityIdentifier("newEntry")
                     }
                     .padding(.top, 20)
-                    Text(w.focus).font(Theme.jserif(22)).foregroundStyle(Theme.tx).padding(.top, 4).padding(.bottom, 4)
+                    Text(w.focus).font(Theme.jserif(30)).foregroundStyle(Theme.tx).padding(.top, 4).padding(.bottom, 4)
                     QuestionsRow(week: w) { router.cover = .questions(w.id) }.padding(.top, 10).padding(.bottom, 6)
                     let ents = Array(Journal.entries(w.liveRefl).reversed())
                     // recordings still on the phone hold their place here until they are written down
@@ -146,16 +152,11 @@ struct JournalList: View {
                         Rectangle().fill(Theme.rule).frame(height: 1)
                     }
                 }
-                if !past.isEmpty {
-                    // a clear break between this week's page and the weeks before it
-                    HStack(spacing: 14) {
-                        Rectangle().fill(Theme.mu2.opacity(0.45)).frame(height: 1)
-                        Eyebrow(text: "Earlier weeks", color: Theme.mu).fixedSize()
-                        Rectangle().fill(Theme.mu2.opacity(0.45)).frame(height: 1)
-                    }
-                    .padding(.top, 52).padding(.bottom, 10)
+                if earlier, past.isEmpty {
+                    Text("No earlier weeks yet.").font(Theme.jitalic(17)).foregroundStyle(Theme.mu2).padding(.top, 24)
                 }
-                ForEach(past) { w in
+                if earlier { Color.clear.frame(height: 8) }
+                ForEach(earlier ? past : []) { w in
                     Button { router.cover = .weekPage(w.id) } label: {
                         VStack(alignment: .leading, spacing: 5) {
                             HStack(alignment: .firstTextBaseline) {
@@ -179,6 +180,8 @@ struct JournalList: View {
             .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 56)
         }
         .scrollIndicators(.hidden)
+        // each page starts at its own top
+        .id(router.journalView)
         .background(Theme.bg)
     }
 }
