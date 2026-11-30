@@ -36,7 +36,10 @@ struct WeekQuestions: View {
             if a.isEmpty {
                 Eyebrow(text: week.isActive ? "Not answered yet" : "Not answered", color: week.isActive ? Theme.ac : Theme.mu2, size: 11)
             } else if full {
-                Text(a).font(Theme.serif(17)).lineSpacing(6).foregroundStyle(Theme.tx).multilineTextAlignment(.leading)
+                // set apart from the question (Eddie, Nov 30 2026: they ran together): a rule, then the answer softer and italic
+                Rectangle().fill(Theme.rule).frame(height: 1).padding(.vertical, 4)
+                Text(a).font(Theme.serifItalic(17)).lineSpacing(6).foregroundStyle(Theme.mu).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.mu2)
