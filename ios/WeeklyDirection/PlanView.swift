@@ -140,31 +140,7 @@ struct PlanView: View {
             Button("From library") { pickQs = true }.caps(14).foregroundStyle(Theme.ac)
         }
         .padding(.top, 34)
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(qs, id: \.self) { q in
-                HStack(alignment: .top, spacing: 8) {
-                    Text(q).font(Theme.serif(17)).lineSpacing(5).foregroundStyle(Theme.tx).fullWidth()
-                    Button { Haptic.tick(); qs.removeAll { $0 == q }; saveDraft() } label: {
-                        Image(systemName: "xmark").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.mu2).frame(width: 30, height: 30)
-                    }
-                    .buttonStyle(.plain).accessibilityLabel("Remove question")
-                }
-                .padding(.leading, 15).padding(.trailing, 8).padding(.vertical, 12)
-                Rectangle().fill(Theme.rule).frame(height: 1).padding(.leading, 15)
-            }
-            HStack(alignment: .top, spacing: 8) {
-                TextField("Write a question", text: $newQ, axis: .vertical)
-                    .font(Theme.serif(17)).lineSpacing(5).foregroundStyle(Theme.tx)
-                    .accessibilityIdentifier("newQuestion")
-                    // return adds it: a question is one line
-                    .onChange(of: newQ) { _, t in if t.contains("\n") { addQ() } }
-                if !newQ.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Button("Add") { addQ() }.caps(14).foregroundStyle(Theme.ac).buttonStyle(.plain).frame(height: 30)
-                }
-            }
-            .padding(.leading, 15).padding(.trailing, 12).padding(.vertical, 12)
-        }
-        .card(16).padding(.top, 10)
+        QuestionListEditor(qs: $qs, newQ: $newQ, onChange: saveDraft).padding(.top, 10)
         if first || replan != nil {
             DatePicker(selection: Binding(get: { start ?? Now.date }, set: { start = $0; saveDraft() }), displayedComponents: [.date, .hourAndMinute]) {
                 Text("Week started").caps(16).foregroundStyle(Theme.tx)
@@ -308,11 +284,6 @@ struct PlanView: View {
             if UserDefaults.standard.bool(forKey: "MockPerDay") { src["byDays"] = ["0": "22:30"] }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { chipSheet = ChipEdit(mode: .tray, source: src) }
         }
-    }
-    private func addQ() {
-        let n = Logic.cleanQs(qs + [newQ])
-        newQ = ""
-        if n != qs { qs = n; Haptic.tick(); saveDraft() }
     }
     private func sig() -> String {
         let o: [String: Any] = ["f": focus, "v": verse, "r": verseRef, "t": thoughts, "h": tray, "q": qs, "s": start?.timeIntervalSince1970 ?? 0]

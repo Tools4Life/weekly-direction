@@ -87,6 +87,13 @@ struct QuestionsPage: View {
     /// where the back button returns to
     var back = "Journal"
     @State private var answering: QPick?
+    @State private var editing = false
+
+    /// the line under the title in the open week
+    static func subtitle(open: Int) -> String {
+        open == 0 ? "What is this week teaching you? Everything answered. Tap one to add to it."
+                  : "What is this week teaching you? \(open) open until the week closes."
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -104,13 +111,26 @@ struct QuestionsPage: View {
                     let left = Logic.openQs(w).count
                     VStack(alignment: .leading, spacing: 0) {
                         Eyebrow(text: "\(w.focus) · \(Fmt.weekRange(w, store.settings))", color: Theme.ac)
-                        Text("Questions").font(Theme.jserif(34)).foregroundStyle(Theme.tx).padding(.top, 6)
+                        // wording (Eddie, Nov 30 2026): the page is for weekly reflection and learning
+                        Text("Reflection").font(Theme.jserif(34)).foregroundStyle(Theme.tx).padding(.top, 6)
                         if w.isActive {
-                            Text(left == 0 ? "All answered. Tap one to add to it." : "\(left) to answer before the week closes. Tap one to answer it.")
+                            Text(Self.subtitle(open: left))
                                 .font(Theme.jitalic(16)).foregroundStyle(Theme.mu).padding(.top, 8)
+                                .accessibilityIdentifier("questionsSubtitle")
                         }
                         if w.isActive { WeekQuestions(week: w, full: true, heading: false) { answering = QPick(q: $0) }.padding(.top, 22) }
                         else { WeekQuestions(week: w, full: true, heading: false).padding(.top, 22) }
+                        // any number of questions; changed here or in Edit the week (Eddie, Nov 30 2026)
+                        if w.isActive {
+                            Button { Haptic.tick(); editing = true } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: "pencil").font(.system(size: 13, weight: .medium))
+                                    Text("Edit questions").caps(14)
+                                }
+                                .foregroundStyle(Theme.ac).frame(height: 44).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain).padding(.top, 10).accessibilityIdentifier("editQuestions")
+                        }
                     }
                     .fullWidth().padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 50)
                 }
@@ -118,6 +138,12 @@ struct QuestionsPage: View {
             .scrollIndicators(.hidden)
         }
         .background(Theme.bg.ignoresSafeArea())
+        // `-MockEditQs 1`: open with the edit sheet up (screenshots)
+        .onAppear { if UserDefaults.standard.bool(forKey: "MockEditQs") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { editing = true } } }
+        .sheet(isPresented: $editing) {
+            QuestionsEditSheet(weekId: weekId).environmentObject(store)
+                .presentationDragIndicator(.visible).presentationCornerRadius(28).presentationBackground(Theme.bg)
+        }
         .sheet(item: $answering) { p in
             AnswerSheet(weekId: weekId, q: p.q).environmentObject(store).environmentObject(recorder)
                 .presentationDragIndicator(.visible).presentationCornerRadius(28).presentationBackground(Theme.bg)
@@ -229,4 +255,106 @@ struct AnswerSheet: View {
 struct QPick: Identifiable {
     let q: String
     var id: String { q }
+}
+
+/// The open week's questions, changed from the Reflection page: write one, pull from the library, take one out. A question
+/// that already has an answer stays (its answer would be hidden), so nothing written is lost. Saved as the week's `qs`
+/// field alone when the sheet closes, however it closes.
+struct QuestionsEditSheet: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    let weekId: String
+    @State private var qs: [String] = []
+    @State private var newQ = ""
+    @State private var loaded = false
+    @State private var pickQs = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("This week's questions").font(Theme.serif(20)).foregroundStyle(Theme.tx)
+                    Spacer()
+                    Button("Done") { dismiss() }.caps(16).foregroundStyle(Theme.ac).accessibilityIdentifier("editQuestionsDone")
+                }
+                HStack {
+                    Eyebrow(text: qs.count == 1 ? "1 question" : "\(qs.count) questions", color: Theme.mu, size: 12)
+                    Spacer()
+                    Button("From library") { pickQs = true }.caps(14).foregroundStyle(Theme.ac)
+                }
+                .padding(.top, 26)
+                QuestionListEditor(qs: $qs, newQ: $newQ, locked: answered, onChange: {}).padding(.top, 10)
+            }
+            .fullWidth().padding(.horizontal, 20).padding(.top, 34).padding(.bottom, 30)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background(Theme.bg)
+        .onAppear {
+            guard !loaded, let w = store.week(weekId) else { return }
+            qs = Logic.qsOf(w); loaded = true
+        }
+        .onDisappear(perform: save)
+        .sheet(isPresented: $pickQs) {
+            QuestionPicker(qs: $qs, onChange: {}).environmentObject(store)
+                .presentationDragIndicator(.visible).presentationCornerRadius(28).presentationBackground(Theme.bg)
+        }
+    }
+
+    private var answered: Set<String> {
+        guard let w = store.week(weekId) else { return [] }
+        return Set(Logic.qsOf(w).filter { !w.answer($0).isEmpty })
+    }
+
+    private func save() {
+        guard loaded, let w = store.week(weekId), w.isActive else { return }
+        let n = Logic.cleanQs(qs + [newQ])
+        if n != Logic.qsOf(w) { store.patchWeek(w, ["qs": n]) }
+    }
+}
+
+/// The week's question list as an editable card: each question with an x, then a field to write a new one (return or
+/// Add). Questions in `locked` have an answer and show "Answered" in place of the x. Used by Plan and the Reflection page.
+struct QuestionListEditor: View {
+    @Binding var qs: [String]
+    @Binding var newQ: String
+    var locked: Set<String> = []
+    let onChange: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(qs, id: \.self) { q in
+                HStack(alignment: .top, spacing: 8) {
+                    Text(q).font(Theme.serif(17)).lineSpacing(5).foregroundStyle(Theme.tx).fullWidth()
+                    if locked.contains(q) {
+                        Eyebrow(text: "Answered", color: Theme.mu2, size: 11).frame(height: 30)
+                    } else {
+                        Button { Haptic.tick(); qs.removeAll { $0 == q }; onChange() } label: {
+                            Image(systemName: "xmark").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.mu2).frame(width: 30, height: 30)
+                        }
+                        .buttonStyle(.plain).accessibilityLabel("Remove question")
+                    }
+                }
+                .padding(.leading, 15).padding(.trailing, 8).padding(.vertical, 12)
+                Rectangle().fill(Theme.rule).frame(height: 1).padding(.leading, 15)
+            }
+            HStack(alignment: .top, spacing: 8) {
+                TextField("Write a question", text: $newQ, axis: .vertical)
+                    .font(Theme.serif(17)).lineSpacing(5).foregroundStyle(Theme.tx)
+                    .accessibilityIdentifier("newQuestion")
+                    // return adds it: a question is one line
+                    .onChange(of: newQ) { _, t in if t.contains("\n") { add() } }
+                if !newQ.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Button("Add") { add() }.caps(14).foregroundStyle(Theme.ac).buttonStyle(.plain).frame(height: 30)
+                }
+            }
+            .padding(.leading, 15).padding(.trailing, 12).padding(.vertical, 12)
+        }
+        .card(16)
+    }
+
+    private func add() {
+        let n = Logic.cleanQs(qs + [newQ])
+        newQ = ""
+        if n != qs { qs = n; Haptic.tick(); onChange() }
+    }
 }

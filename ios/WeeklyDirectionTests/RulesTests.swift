@@ -184,6 +184,21 @@ final class RulesTests: XCTestCase {
         XCTAssertNotEqual(Spoken.answerKey("w", "a?"), Spoken.answerKey("w", "b?"))
     }
 
+    /// Edit questions on the Reflection page (Nov 30 2026): any number, written as `qs` alone; answers stay
+    func testEditQuestionsFromReflection() {
+        XCTAssertEqual(QuestionsPage.subtitle(open: 3), "What is this week teaching you? 3 open until the week closes.")
+        XCTAssertEqual(QuestionsPage.subtitle(open: 0), "What is this week teaching you? Everything answered. Tap one to add to it.")
+        let w = store.activeWeek!
+        let more = Logic.cleanQs(Logic.qsOf(w) + ["What fruit am I starting to see?", "Where did I see growth this week?", "What would I do differently?"])
+        XCTAssertGreaterThan(more.count, 3)
+        store.patchWeek(w, ["qs": more])
+        let n = store.activeWeek!
+        XCTAssertEqual(Logic.qsOf(n), more)
+        XCTAssertEqual(n.qa.count, w.qa.count)
+        XCTAssertEqual(n.answer(more[0]), w.answer(more[0]))
+        XCTAssertEqual(Logic.openQs(n).count, more.count - w.qa.count)
+    }
+
     func testJournalBlocksAndEdits() {
         let ents = Journal.entries(w.liveRefl)
         XCTAssertEqual(ents.map(\.d), ["Sunday", "Monday", "Tuesday", "Wednesday"])
