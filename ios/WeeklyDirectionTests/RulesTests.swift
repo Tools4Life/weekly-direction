@@ -184,6 +184,27 @@ final class RulesTests: XCTestCase {
         XCTAssertNotEqual(Spoken.answerKey("w", "a?"), Spoken.answerKey("w", "b?"))
     }
 
+    /// rewording a question in Edit questions (Nov 30 2026): its answer goes with it; an answered one never disappears
+    func testRewordQuestionKeepsAnswer() {
+        let w = store.activeWeek!
+        let qs = Logic.qsOf(w), answered = Set(qs.filter { !w.answer($0).isEmpty })
+        XCTAssertEqual(answered, [qs[0]])
+        // reword both: the answered one moves its answer, the open one is just new words
+        var r = QuestionsEditSheet.result([("Where did I give in?", qs[0]), ("How was dinner?", qs[1])], newQ: "", answered: answered)
+        XCTAssertEqual(r.qs, ["Where did I give in?", "How was dinner?"])
+        XCTAssertEqual(r.renames.map(\.from), [qs[0]])
+        store.patchWeek(w, ["qs": r.qs, "qa": Logic.qaRenamed(w, r.renames)])
+        let n = store.activeWeek!
+        XCTAssertEqual(n.answer("Where did I give in?"), w.answer(qs[0]))
+        XCTAssertEqual(n.qa.count, w.qa.count)
+        XCTAssertEqual(Logic.openQs(n), ["How was dinner?"])
+        // an answered question emptied, or reworded into another question's words, keeps its old words
+        r = QuestionsEditSheet.result([("  ", qs[0]), (qs[1], qs[1])], newQ: "", answered: answered)
+        XCTAssertEqual(r.qs, qs); XCTAssertTrue(r.renames.isEmpty)
+        r = QuestionsEditSheet.result([(qs[1], qs[1]), (qs[1], qs[0])], newQ: "", answered: answered)
+        XCTAssertEqual(r.qs, [qs[1], qs[0]]); XCTAssertTrue(r.renames.isEmpty)
+    }
+
     /// Edit questions on the Questions page (Nov 30 2026): any number, written as `qs` alone; answers stay
     func testEditQuestionsFromReflection() {
         XCTAssertEqual(QuestionsPage.subtitle(open: 3), "Reflections for the week. 3 open.")

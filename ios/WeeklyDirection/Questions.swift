@@ -258,17 +258,21 @@ struct QPick: Identifiable {
     var id: String { q }
 }
 
-/// The open week's questions, changed from the Questions page: write one, pull from the library, take one out. A question
-/// that already has an answer stays (its answer would be hidden), so nothing written is lost. Saved as the week's `qs`
-/// field alone when the sheet closes, however it closes.
+/// The open week's questions, changed from the Questions page: reword one in place, write one, pull from the library, take
+/// one out. A question that already has an answer cannot be taken out (its answer would be hidden), and rewording it moves
+/// its answer to the new words (Eddie, Nov 30 2026: "can i edit my question in the journal"). Saved when the sheet closes,
+/// however it closes: `qs`, and `qa` only when an answered question was reworded.
 struct QuestionsEditSheet: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) private var dismiss
     let weekId: String
-    @State private var qs: [String] = []
+    /// a question as it is being edited; `original` is its words when the sheet opened (nil: added here)
+    struct Row: Identifiable { let id = UUID(); var text: String; let original: String? }
+    @State private var rows: [Row] = []
     @State private var newQ = ""
     @State private var loaded = false
     @State private var pickQs = false
+    @FocusState private var editing: UUID?
 
     var body: some View {
         ScrollView {
@@ -279,12 +283,13 @@ struct QuestionsEditSheet: View {
                     Button("Done") { dismiss() }.caps(16).foregroundStyle(Theme.ac).accessibilityIdentifier("editQuestionsDone")
                 }
                 HStack {
-                    Eyebrow(text: qs.count == 1 ? "1 question" : "\(qs.count) questions", color: Theme.mu, size: 12)
+                    Eyebrow(text: rows.count == 1 ? "1 question" : "\(rows.count) questions", color: Theme.mu, size: 12)
                     Spacer()
                     Button("From library") { pickQs = true }.caps(14).foregroundStyle(Theme.ac)
                 }
                 .padding(.top, 26)
-                QuestionListEditor(qs: $qs, newQ: $newQ, locked: answered, onChange: {}).padding(.top, 10)
+                Text("Tap a question to change its words.").font(Theme.serifItalic(15)).foregroundStyle(Theme.mu).padding(.top, 6)
+                list.padding(.top, 10)
             }
             .fullWidth().padding(.horizontal, 20).padding(.top, 34).padding(.bottom, 30)
         }
@@ -292,24 +297,93 @@ struct QuestionsEditSheet: View {
         .background(Theme.bg)
         .onAppear {
             guard !loaded, let w = store.week(weekId) else { return }
-            qs = Logic.qsOf(w); loaded = true
+            rows = Logic.qsOf(w).map { Row(text: $0, original: $0) }; loaded = true
         }
         .onDisappear(perform: save)
         .sheet(isPresented: $pickQs) {
-            QuestionPicker(qs: $qs, onChange: {}).environmentObject(store)
+            QuestionPicker(qs: libraryBinding, onChange: {}).environmentObject(store)
                 .presentationDragIndicator(.visible).presentationCornerRadius(28).presentationBackground(Theme.bg)
         }
     }
 
-    private var answered: Set<String> {
+    private var list: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach($rows) { $r in
+                HStack(alignment: .top, spacing: 8) {
+                    TextField("Question", text: $r.text, axis: .vertical)
+                        .font(Theme.serif(17)).lineSpacing(5).foregroundStyle(Theme.tx).fullWidth()
+                        .focused($editing, equals: r.id)
+                        // a question is one line: Return finishes it
+                        .onChange(of: r.text) { _, t in if t.contains("\n") { r.text = t.replacingOccurrences(of: "\n", with: ""); editing = nil } }
+                        .accessibilityIdentifier("questionText")
+                    if isAnswered(r) {
+                        Eyebrow(text: "Answered", color: Theme.mu2, size: 11).frame(height: 30)
+                    } else {
+                        Button { Haptic.tick(); rows.removeAll { $0.id == r.id } } label: {
+                            Image(systemName: "xmark").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.mu2).frame(width: 30, height: 30)
+                        }
+                        .buttonStyle(.plain).accessibilityLabel("Remove question")
+                    }
+                }
+                .padding(.leading, 15).padding(.trailing, 8).padding(.vertical, 12)
+                Rectangle().fill(Theme.rule).frame(height: 1).padding(.leading, 15)
+            }
+            HStack(alignment: .top, spacing: 8) {
+                TextField("Write a question", text: $newQ, axis: .vertical)
+                    .font(Theme.serif(17)).lineSpacing(5).foregroundStyle(Theme.tx)
+                    .accessibilityIdentifier("newQuestion")
+                    .onChange(of: newQ) { _, t in if t.contains("\n") { addNew() } }
+                if !newQ.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Button("Add") { addNew() }.caps(14).foregroundStyle(Theme.ac).buttonStyle(.plain).frame(height: 30)
+                }
+            }
+            .padding(.leading, 15).padding(.trailing, 12).padding(.vertical, 12)
+        }
+        .card(16)
+    }
+
+    /// the library picker works on words: what it adds becomes a new row, what it takes out goes (never an answered one)
+    private var libraryBinding: Binding<[String]> {
+        Binding(get: { rows.map(\.text) }, set: { new in
+            var out = rows.filter { new.contains($0.text) || isAnswered($0) }
+            for q in new where !out.contains(where: { $0.text == q }) { out.append(Row(text: q, original: nil)) }
+            rows = out
+        })
+    }
+
+    private var answeredQs: Set<String> {
         guard let w = store.week(weekId) else { return [] }
         return Set(Logic.qsOf(w).filter { !w.answer($0).isEmpty })
+    }
+    private func isAnswered(_ r: Row) -> Bool { r.original.map { answeredQs.contains($0) } ?? false }
+
+    private func addNew() {
+        let t = Logic.cleanQs([newQ]).first
+        newQ = ""
+        if let t, !rows.contains(where: { $0.text == t }) { Haptic.tick(); rows.append(Row(text: t, original: nil)) }
     }
 
     private func save() {
         guard loaded, let w = store.week(weekId), w.isActive else { return }
-        let n = Logic.cleanQs(qs + [newQ])
-        if n != Logic.qsOf(w) { store.patchWeek(w, ["qs": n]) }
+        let r = Self.result(rows.map { ($0.text, $0.original) }, newQ: newQ, answered: answeredQs)
+        var fields: [String: Any] = [:]
+        if r.qs != Logic.qsOf(w) { fields["qs"] = r.qs }
+        if !r.renames.isEmpty { fields["qa"] = Logic.qaRenamed(w, r.renames) }
+        if !fields.isEmpty { store.patchWeek(w, fields) }
+    }
+
+    /// what the sheet saves: the questions as written (an answered one left empty, or reworded into another question's
+    /// words, keeps its old words), and which answered questions were reworded
+    static func result(_ rows: [(text: String, original: String?)], newQ: String, answered: Set<String>)
+        -> (qs: [String], renames: [(from: String, to: String)]) {
+        var texts: [String] = [], renames: [(from: String, to: String)] = []
+        for r in rows {
+            var t = Logic.cleanQs([r.text]).first ?? ""
+            if let o = r.original, answered.contains(o), t.isEmpty || texts.contains(t) { t = o }
+            texts.append(t)
+            if let o = r.original, answered.contains(o), t != o { renames.append((o, t)) }
+        }
+        return (Logic.cleanQs(texts + [newQ]), renames)
     }
 }
 

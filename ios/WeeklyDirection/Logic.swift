@@ -332,6 +332,10 @@ enum Logic {
         if !t.isEmpty { out.append(["q": q, "a": t, "at": at]) }
         return out
     }
+    /// the week's `qa` field with answers moved to their questions' new wording (Edit questions, Nov 30 2026); the rest stay
+    static func qaRenamed(_ w: Week, _ renames: [(from: String, to: String)]) -> [[String: Any]] {
+        w.qa.map { e in ["q": renames.first { $0.from == e.q }?.to ?? e.q, "a": e.a, "at": e.at] }
+    }
     /// the week's questions that have no answer yet
     static func openQs(_ w: Week) -> [String] { qsOf(w).filter { w.answer($0).isEmpty } }
     static func libGroups(_ s: Settings) -> [(title: String, qs: [String])] {
