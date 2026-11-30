@@ -91,7 +91,7 @@ Three appearances in `AppIcon.appiconset`: `AppIcon-Light.png` (default), `AppIc
 `swift scripts/icon.swift WeeklyDirection/Assets.xcassets/AppIcon.appiconset` redraws the light and tinted ones.
 
 ## Known pitfalls
-- Paragraph text uses `ParagraphField` (a TextEditor), never `TextField(axis: .vertical)`: the vertical field ends editing on a
+- Paragraph text uses `ParagraphField` (a self-measuring UITextView; a TextEditor sized by hidden text scrolled inside itself), never `TextField(axis: .vertical)`: the vertical field ends editing on a
   hardware Return (iPhone Mirroring), so no new line (Nov 30 2026). Don't scroll the page on every key while typing: it drops keys.
 - Never delete this app's DerivedData folder while Xcode is open: Xcode keeps its index files, the folder is left half-removed
   and the next archive fails with "Could not resolve package dependencies" (Nov 22 2026). Quit Xcode first, or leave it.

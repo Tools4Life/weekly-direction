@@ -162,7 +162,7 @@ struct AnswerSheet: View {
     let q: String
     @State private var text = ""
     @State private var loaded = false
-    @FocusState private var writing: Bool
+    @State private var writing = false
     /// the writing field is shown before there is any text (he tapped Write it)
     @State private var typing = false
 
@@ -180,7 +180,7 @@ struct AnswerSheet: View {
                         // the answer sits right under its question, with no placeholder words (Eddie, Nov 29 2026); speaking
                         // or writing more comes after it, since an answer is added to over the week
                         if !text.isEmpty || typing {
-                            ParagraphField(text: $text, font: Theme.serif(18), lineSpacing: 6, focus: $writing)
+                            ParagraphField(text: $text, size: 18, lineSpacing: 6, focused: $writing)
                                 .foregroundStyle(Theme.tx).fullWidth().padding(.top, 20)
                                 .accessibilityIdentifier("answerText")
                             // the line being written stays above the keyboard

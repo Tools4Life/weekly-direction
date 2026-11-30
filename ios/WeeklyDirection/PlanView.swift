@@ -34,7 +34,7 @@ struct PlanView: View {
     @State private var typing = false
     /// writing the vision: the page puts the box at the top once, so its dozen lines fit above the keyboard (Nov 30 2026:
     /// new lines went under the keyboard). Not on every key: moving the page while typing lost keys
-    @FocusState private var visionFocus: Bool
+    @State private var visionFocus = false
     /// editing the open week: what the form held when it opened, to tell a change from a look
     @State private var opened = ""
     @State private var confirmDiscard = false
@@ -128,8 +128,8 @@ struct PlanView: View {
             // a long vision stays a box of a dozen lines that scrolls inside itself (Eddie, Nov 11 2026): the page under
             // it stays short, so the habits and Seal are a flick away and not a page of text away. Return always makes a new
             // line, so paragraphs can have a blank line between them (Nov 30 2026)
-            ParagraphField(text: $thoughts, placeholder: "What do you want this week to be?", font: Theme.serif(17),
-                           lineSpacing: 6, minLines: 4, maxLines: 12, focus: $visionFocus)
+            ParagraphField(text: $thoughts, placeholder: "What do you want this week to be?", size: 17,
+                           lineSpacing: 6, minLines: 4, maxLines: 12, focused: $visionFocus)
                 .accessibilityIdentifier("vision")
                 .onChange(of: thoughts) { _, _ in saveDraft() }
         }
@@ -524,7 +524,7 @@ struct ChipSheet: View {
                 }
                 .padding(.top, 14)
                 Eyebrow(text: "About", color: Theme.mu, size: 12).padding(.top, 22)
-                ParagraphField(text: $about, placeholder: "Why it matters, and the verse behind it", font: Theme.serif(17), lineSpacing: 5)
+                ParagraphField(text: $about, placeholder: "Why it matters, and the verse behind it", size: 17, lineSpacing: 5)
                     .foregroundStyle(Theme.tx).frame(minHeight: 70, alignment: .topLeading)
                     .padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.r(14), style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: Theme.r(14), style: .continuous).stroke(Theme.line, lineWidth: 1)).padding(.top, 8)

@@ -123,7 +123,7 @@ struct CloseSheet: View {
 
     /// writing straight on the page: no box around it
     private func line(text: Binding<String>, placeholder: String) -> some View {
-        ParagraphField(text: text, placeholder: placeholder, font: Theme.serif(18), lineSpacing: 6)
+        ParagraphField(text: text, placeholder: placeholder, size: 18, lineSpacing: 6)
             .foregroundStyle(Theme.tx).fullWidth()
     }
 
