@@ -83,6 +83,12 @@ enum Mock {
         let library = seed.enumerated().map { ["id": "c\($0.offset)", "name": $0.element.0, "icon": $0.element.1, "order": $0.offset] as [String: Any] }
         var settings: [String: Any] = ["closeDay": 6, "closeHour": 17, "cafOn": false, "theme": "dark"]
         if let t = UserDefaults.standard.string(forKey: "MockTheme") { settings["theme"] = t }
+        // a vow made 16 days ago, broken once after 3 days and 21 hours: 12 days into the current run
+        let nowMs = Now.ms, day = 86_400_000.0
+        var vow = Vow(text: "I will set no wicked thing before mine eyes.", verse: "Psalm 101:3", goal: 40, at: nowMs - 16 * day - 3_600_000 * 2)
+        vow = Vows.broken(vow, at: nowMs - 12 * day - 3_600_000 * 4.5)
+        settings["vow"] = vow.dict
+        settings["pastVows"] = [Vows.ended(Vow(text: "No phone in bed.", verse: nil, goal: 21, at: nowMs - 60 * day), at: nowMs - 38 * day).dict]
         // `-MockCaf 1`: the caffeine wean on, six days in (screenshots of the line on This Week)
         if UserDefaults.standard.bool(forKey: "MockCaf") {
             settings["cafOn"] = true

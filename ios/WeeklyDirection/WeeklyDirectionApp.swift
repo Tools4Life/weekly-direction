@@ -177,6 +177,7 @@ struct MainTabs: View {
         case .closed(let id): ClosedMoment(weekId: id)
         case .prayerWeeks: PrayerWeeksView()
         case .caffeine: CaffeineView()
+        case .vow: VowPage()
         }
     }
 

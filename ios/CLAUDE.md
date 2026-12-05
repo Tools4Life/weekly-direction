@@ -61,6 +61,11 @@ anchor). Each is answered any day until the week closes: `qa: [{q, a, at}]` on t
 and the week log show them in line. `growth` (ratings, Nov 10–28)
 stays on old weeks but nothing reads or writes it; do not bring ratings back without Eddie asking.
 
+## A vow (Dec 5 2026, iOS only)
+One vow at a time on the settings doc: `vow` = {text, verse?, goal (days), made, from (start of the current run), breaks
+[{at, ms}]}; ending one appends it with `ended` to `pastVows`. A break is recorded and the clock restarts (no undo, no editing
+the record). `Vow.swift`: `Vows` (the rules and the three writes), `VowCard` on This Week, `VowPage` (made from Settings → Vow).
+
 ## Widgets, Live Activity, Dictate (Nov 10 2026)
 Target `WeeklyDirectionWidgets` (see project.yml). `Shared/` is compiled into both targets: `WidgetSnapshot` (what the widgets
 show, written by `WidgetBridge` into the App Group), `TimerAttributes`, `DictateIntent`, `WeekWidgetBody` (the layouts; the app

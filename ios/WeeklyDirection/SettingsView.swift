@@ -109,6 +109,12 @@ struct SettingsView: View {
                 line("Caffeine wean", value: !s.cafOn ? "Off" : mg > 0 ? "\(mg) mg today" : "Caffeine-free", chevron: true)
             }
             .buttonStyle(.plain)
+            divider
+            // where a vow is made; once one is running it is on This Week
+            Button { Haptic.tick(); router.cover = .vow } label: {
+                line("Vow", value: s.vow.map { Vows.daysLabel(Vows.days($0, Now.ms)) } ?? "Make one", chevron: true)
+            }
+            .buttonStyle(.plain)
         }
         // no way into practice mode from here any more (Eddie, Nov 10 2026); the code behind it stays, unreachable
         group {

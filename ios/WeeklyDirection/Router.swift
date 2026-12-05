@@ -19,6 +19,7 @@ final class Router: ObservableObject {
         case closed(String)                 // the closing moment for a week
         case prayerWeeks                    // the prayer log week by week
         case caffeine                       // the wean as a page: today's allowance and the steps down
+        case vow                            // the vow running (or making one), its breaks, past vows
         var id: String { String(describing: self) }
     }
     enum Sheet: Identifiable, Equatable {
@@ -83,6 +84,8 @@ final class Router: ObservableObject {
         case "habit-past": if let aw, let last { selK = "2026-11-10"; sheet = .habit(week: aw.id, habit: last.id, day: "2026-11-10") }
         case "focus": if let aw, let first { store.setRun(aw, k, first.id, Now.ms - 5 * 60000 - 20000); cover = .focus(week: aw.id, habit: first.id, day: k) }
         case "vision": if let aw { cover = .vision(aw.id) }
+        case "vow": cover = .vow
+        case "vow-new": if store.isMock { store.setSettings(["vow": Store.del]) }; cover = .vow
         case "settings": cover = .settings
         case "settings-questions": settingsPage = "questions"; cover = .settings
         case "settings-caffeine":

@@ -380,4 +380,33 @@ final class RulesTests: XCTestCase {
         let run = Array(repeating: "word", count: 120).joined(separator: " ")
         XCTAssertEqual(Journal.paragraphs(run), [run])
     }
+
+    /// a vow: a break keeps the run it ended and restarts the clock; the record round-trips; ending appends to past vows
+    func testVowBreaksAndEnd() {
+        let day = 86_400_000.0, t0 = 1_000_000_000_000.0
+        var v = Vow(text: "No wicked thing", verse: "Psalm 101:3", goal: 40, at: t0)
+        XCTAssertEqual(Vows.days(v, t0 + 3.5 * day), 3)
+        XCTAssertFalse(Vows.kept(v, t0 + 39.9 * day))
+        XCTAssertTrue(Vows.kept(v, t0 + 40 * day))
+        v = Vows.broken(v, at: t0 + 5 * day)
+        XCTAssertEqual(v.breaks, [Vow.Break(at: t0 + 5 * day, ms: 5 * day)])
+        XCTAssertEqual(v.from, t0 + 5 * day)
+        XCTAssertEqual(v.made, t0)
+        XCTAssertEqual(Vows.days(v, t0 + 7 * day), 2)
+        XCTAssertEqual(Vows.longest(v, t0 + 7 * day), 5 * day)
+        XCTAssertEqual(Vow(v.dict), v)
+        XCTAssertEqual(Vows.clock(day + 3_723_000), "1d 01h 02m 03s")
+        XCTAssertEqual(Vows.clock(59_000), "00h 00m 59s")
+
+        let before = store.settings.pastVows.count
+        Now.fixed = Date(timeIntervalSince1970: (t0 + 9 * day) / 1000)
+        Vows.make(store, Vow(text: "x", verse: nil, goal: 7, at: t0))
+        Vows.recordBreak(store)
+        XCTAssertEqual(store.settings.vow?.breaks.count, 1)
+        XCTAssertEqual(store.settings.vow?.from, t0 + 9 * day)
+        Vows.end(store)
+        XCTAssertNil(store.settings.vow)
+        XCTAssertEqual(store.settings.pastVows.count, before + 1)
+        XCTAssertEqual(store.settings.pastVows.last?.ended, t0 + 9 * day)
+    }
 }

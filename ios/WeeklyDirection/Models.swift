@@ -157,6 +157,9 @@ struct Settings: Equatable {
     var anchorQ = Defaults.anchorQ
     var qLib = Defaults.qLib
     var revQs = Defaults.revQs
+    /// the vow running, and the vows ended (Vow.swift)
+    var vow: Vow?
+    var pastVows: [Vow] = []
     var raw: [String: Any] = [:]
 
     init(_ d: [String: Any] = [:]) {
@@ -172,6 +175,8 @@ struct Settings: Equatable {
         anchorQ = strOf(d["anchorQ"]) ?? Defaults.anchorQ
         qLib = strOf(d["qLib"]) ?? Defaults.qLib
         if let r = d["revQs"] as? [Any] { revQs = r.compactMap { $0 as? String } }
+        vow = Vow(d["vow"])
+        pastVows = (d["pastVows"] as? [Any] ?? []).compactMap { Vow($0) }
         raw = d
     }
 

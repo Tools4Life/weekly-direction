@@ -34,6 +34,7 @@ struct ThisWeekView: View {
         let first = store.weeks.isEmpty
         return VStack(alignment: .leading, spacing: 14) {
             HStack { Text("This week").title(34).foregroundStyle(Theme.tx); Spacer(); gear }
+            if let v = store.settings.vow { VowCard(vow: v).padding(.top, 10) }
             Eyebrow(text: first ? "Weekly Direction" : "No week in progress").padding(.top, 40)
             Text(resume ? "Your plan is waiting." : first ? "Plan your first week." : "Plan the next week.")
                 .font(Theme.serif(26)).foregroundStyle(Theme.tx)
@@ -87,6 +88,8 @@ struct ThisWeekView: View {
         }
         .padding(.top, 6)
         strip(x).padding(.top, 16).rise(0)
+        // the vow and its clock, above everything of the day (Eddie, Dec 5 2026)
+        if let v = store.settings.vow { VowCard(vow: v).padding(.top, 18).rise(0) }
         // Review time (Eddie, Nov 10 2026): from the close hour on, or earlier on review day once every habit of the day
         // is settled. Until then the page is just the week. When it is review time the habits tuck away under one row.
         let open = openToday(w, x)
