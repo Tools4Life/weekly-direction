@@ -89,7 +89,7 @@ struct ThisWeekView: View {
         .padding(.top, 6)
         strip(x).padding(.top, 16).rise(0)
         // the vow and its clock, above everything of the day (Eddie, Dec 5 2026)
-        if let v = store.settings.vow { VowCard(vow: v).padding(.top, 18).rise(0) }
+        if let v = store.settings.vow { VowCard(vow: v).padding(.top, 14).rise(0) }
         // Review time (Eddie, Nov 10 2026): from the close hour on, or earlier on review day once every habit of the day
         // is settled. Until then the page is just the week. When it is review time the habits tuck away under one row.
         let open = openToday(w, x)

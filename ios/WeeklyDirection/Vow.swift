@@ -102,7 +102,8 @@ enum Vows {
     }
 }
 
-/// The vow on This Week: its words and the clock since it started (or since the last break), ticking every second
+/// The vow on This Week: one quiet line with the clock, tap for its page (Eddie, Dec 5 2026: the card "takes up too
+/// much"; picked: one thin line, clean and discreet)
 struct VowCard: View {
     @EnvironmentObject var router: Router
     let vow: Vow
@@ -110,24 +111,15 @@ struct VowCard: View {
     var body: some View {
         Button { Haptic.tick(); router.cover = .vow } label: {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
-                let now = Now.ms, kept = Vows.kept(vow, now)
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack {
-                        Eyebrow(text: vow.verse.map { "Vow · \($0)" } ?? "Vow", color: Theme.ac, size: 11)
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.mu2)
-                    }
-                    Text(vow.text).font(Theme.serif(17)).lineSpacing(3).foregroundStyle(Theme.tx).lineLimit(2)
-                        .multilineTextAlignment(.leading).padding(.top, 8)
-                    Text(Vows.clock(Vows.run(vow, now))).font(Theme.num(30)).monospacedDigit().foregroundStyle(Theme.tx)
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                        .contentTransition(.numericText()).padding(.top, 10)
-                    VowBar(fraction: Vows.fraction(vow, now)).padding(.top, 12)
-                    Eyebrow(text: kept ? "Kept · \(Vows.daysLabel(vow.goal))" : "\(Vows.days(vow, now)) of \(Vows.daysLabel(vow.goal))",
-                            color: kept ? Theme.ac : Theme.mu2, size: 11).padding(.top, 8)
+                let now = Now.ms
+                HStack(spacing: 10) {
+                    Eyebrow(text: "Vow", color: Theme.ac, size: 12)
+                    Text(Vows.clock(Vows.run(vow, now))).font(Theme.label(13)).tracking(1.4).monospacedDigit()
+                        .foregroundStyle(Vows.kept(vow, now) ? Theme.ac : Theme.mu)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.mu2)
                 }
-                .fullWidth().padding(16).card(16)
-                .contentShape(Rectangle())
+                .padding(.vertical, 6).contentShape(Rectangle())
             }
         }
         .buttonStyle(.plain).accessibilityIdentifier("vowCard")
