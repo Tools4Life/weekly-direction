@@ -9,7 +9,10 @@ struct Vow: Equatable {
     struct Break: Equatable { var at: Double; var ms: Double }   // when it was broken, and how long that run had lasted
     var text: String
     var verse: String?
-    var goal: Int                // days
+    var goal: Int                // days (rounded, for labels)
+    /// the exact length he set, from the start date and time to the end date and time (Dec 5 2026); nil on a vow made
+    /// before then, which is `goal` whole days
+    var goalMs: Double?
     var made: Double             // ms: when the vow was made
     var from: Double             // ms: the start of the current run (the vow, or the last break)
     var breaks: [Break] = []
@@ -24,6 +27,7 @@ struct Vow: Equatable {
         text = t
         verse = strOf(d["verse"])
         goal = max(1, intOf(d["goal"]) ?? 40)
+        goalMs = msOf(d["goalMs"]).flatMap { $0 > 0 ? $0 : nil }
         made = m
         from = msOf(d["from"]) ?? m
         breaks = (d["breaks"] as? [Any] ?? []).compactMap { b in
@@ -37,6 +41,7 @@ struct Vow: Equatable {
         var d: [String: Any] = ["text": text, "goal": goal, "made": made, "from": from,
                                 "breaks": breaks.map { ["at": $0.at, "ms": $0.ms] }]
         if let verse { d["verse"] = verse }
+        if let goalMs { d["goalMs"] = goalMs }
         if let ended { d["ended"] = ended }
         return d
     }
@@ -49,8 +54,15 @@ enum Vows {
     /// how long the current run has lasted (an ended vow stops at its end)
     static func run(_ v: Vow, _ now: Double) -> Double { max(0, (v.ended ?? now) - v.from) }
     static func days(_ v: Vow, _ now: Double) -> Int { Int(run(v, now) / dayMs) }
-    static func kept(_ v: Vow, _ now: Double) -> Bool { days(v, now) >= v.goal }
-    static func fraction(_ v: Vow, _ now: Double) -> Double { min(1, run(v, now) / (Double(v.goal) * dayMs)) }
+    static func length(_ v: Vow) -> Double { v.goalMs ?? Double(v.goal) * dayMs }
+    static func kept(_ v: Vow, _ now: Double) -> Bool { run(v, now) >= length(v) }
+    static func fraction(_ v: Vow, _ now: Double) -> Double { min(1, run(v, now) / length(v)) }
+    /// when the current run reaches the goal (moves with a break, since a break starts the clock again)
+    static func endsAt(_ v: Vow) -> Double { v.from + length(v) }
+    static func stamp(_ ms: Double) -> String {
+        let d = Date(timeIntervalSince1970: ms / 1000)
+        return "\(Fmt.date(d)), \(Fmt.clock(d))"
+    }
     static func longest(_ v: Vow, _ now: Double) -> Double { ([run(v, now)] + v.breaks.map(\.ms)).max() ?? 0 }
 
     /// a break: kept on the record with the run it ended, and the clock starts again from that moment
@@ -145,6 +157,8 @@ struct VowPage: View {
     @State private var confirmMake = false
     @State private var text = ""
     @State private var verse = ""
+    @State private var start = Now.date
+    @State private var end = Now.date.addingTimeInterval(40 * 86400)
     @State private var goal = "40"
     @FocusState private var focus: String?
 
@@ -179,7 +193,9 @@ struct VowPage: View {
             Button("End the vow", role: .destructive) { Haptic.tick(); Vows.end(store) }
             Button("Cancel", role: .cancel) {}
         }
-        .alert("Make this vow? The clock starts now.", isPresented: $confirmMake) {
+        .alert(start > Now.date.addingTimeInterval(60) ? "Make this vow? The clock starts \(Vows.stamp(start.timeIntervalSince1970 * 1000))."
+               : start < Now.date.addingTimeInterval(-60) ? "Make this vow? It counts from \(Vows.stamp(start.timeIntervalSince1970 * 1000))."
+               : "Make this vow? The clock starts now.", isPresented: $confirmMake) {
             Button("Make the vow") { makeIt() }
             Button("Cancel", role: .cancel) {}
         }
@@ -206,6 +222,7 @@ struct VowPage: View {
                     if !v.breaks.isEmpty { Eyebrow(text: "Longest \(Vows.runLabel(Vows.longest(v, now)))", color: Theme.mu2, size: 11) }
                 }
                 .padding(.top, 8)
+                Eyebrow(text: "Started \(Vows.stamp(v.from)) · ends \(Vows.stamp(Vows.endsAt(v)))", color: Theme.mu2, size: 11).padding(.top, 6)
             }
             .fullWidth().padding(18).card(16)
         }
@@ -239,8 +256,6 @@ struct VowPage: View {
 
     @ViewBuilder private var make: some View {
         Text("Make a vow").font(Theme.jserif(34)).foregroundStyle(Theme.tx)
-        Text("“I will set no wicked thing before mine eyes.” Psalm 101:3")
-            .font(Theme.jitalic(16)).foregroundStyle(Theme.mu).padding(.top, 8)
         Eyebrow(text: "Your vow", color: Theme.mu).padding(.top, 28)
         // a paragraph box, never a vertical TextField (a hardware Return ends editing there)
         ParagraphField(text: $text, size: 20, lineSpacing: 4, minLines: 2)
@@ -251,7 +266,20 @@ struct VowPage: View {
             .font(Theme.serif(18)).foregroundStyle(Theme.tx).focused($focus, equals: "verse")
             .padding(16).fullWidth().card(16).padding(.top, 10)
         Eyebrow(text: "Goal", color: Theme.mu).padding(.top, 22)
+        // the goal buttons set the end from the start; either date can then be set to the minute
         Seg(options: Vows.goals.map { ("\($0)", "\($0) days") }, value: $goal).padding(.top, 10)
+            .onChange(of: goal) { _, g in if let n = Double(g) { end = start.addingTimeInterval(n * 86400) } }
+        VStack(spacing: 0) {
+            DatePicker("Starts", selection: $start, displayedComponents: [.date, .hourAndMinute])
+                .padding(.horizontal, 16).frame(minHeight: 54)
+            Rectangle().fill(Theme.rule).frame(height: 1).padding(.leading, 16)
+            DatePicker("Ends", selection: $end, in: start.addingTimeInterval(60)..., displayedComponents: [.date, .hourAndMinute])
+                .padding(.horizontal, 16).frame(minHeight: 54)
+        }
+        .font(Theme.label(15)).tracking(1.2).textCase(.uppercase).foregroundStyle(Theme.tx).tint(Theme.ac)
+        .card(16).padding(.top, 14)
+        .onChange(of: start) { old, new in end = end.addingTimeInterval(new.timeIntervalSince(old)) }
+        Eyebrow(text: Vows.runLabel(max(0, end.timeIntervalSince(start)) * 1000), color: Theme.mu2, size: 11).padding(.top, 8)
         let ok = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         Button { focus = nil; confirmMake = true } label: {
             Text("Make the vow").caps(16).foregroundStyle(ok ? Theme.onAc : Theme.mu2)
@@ -266,7 +294,10 @@ struct VowPage: View {
         guard !t.isEmpty, store.settings.vow == nil else { return }
         let vs = verse.trimmingCharacters(in: .whitespacesAndNewlines)
         Haptic.success()
-        Vows.make(store, Vow(text: t, verse: vs.isEmpty ? nil : vs, goal: Int(goal) ?? 40, at: Now.ms))
+        let a = start.timeIntervalSince1970 * 1000, len = max(60_000, end.timeIntervalSince(start) * 1000)
+        var v = Vow(text: t, verse: vs.isEmpty ? nil : vs, goal: max(1, Int((len / Vows.dayMs).rounded())), at: a)
+        v.goalMs = len
+        Vows.make(store, v)
         text = ""; verse = ""
     }
 

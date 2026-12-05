@@ -397,6 +397,13 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(Vow(v.dict), v)
         XCTAssertEqual(Vows.clock(day + 3_723_000), "1d 01h 02m 03s")
         XCTAssertEqual(Vows.clock(59_000), "00h 00m 59s")
+        // a goal set by start and end date and time: exact to the minute, and it moves with a break
+        var g = Vow(text: "y", verse: nil, goal: 2, at: t0)
+        g.goalMs = 36 * 3_600_000
+        XCTAssertFalse(Vows.kept(g, t0 + 35.9 * 3_600_000))
+        XCTAssertTrue(Vows.kept(g, t0 + 36 * 3_600_000))
+        XCTAssertEqual(Vow(g.dict), g)
+        XCTAssertEqual(Vows.endsAt(Vows.broken(g, at: t0 + day)), t0 + day + 36 * 3_600_000)
 
         let before = store.settings.pastVows.count
         Now.fixed = Date(timeIntervalSince1970: (t0 + 9 * day) / 1000)
